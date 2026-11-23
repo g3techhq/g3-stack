@@ -18,7 +18,7 @@ your own domain.
 | g3-native-plugins (device APIs) | 0.4 | [docs/native-plugins.md](docs/native-plugins.md) |
 | g3-auth (session guard, `#[public]`, `RecordId`) | 0.2 | [docs/authentication.md](docs/authentication.md) |
 | g3-cache (client, server and CDN caches) | 0.3 | [docs/architecture.md](docs/architecture.md#data-and-the-caches) |
-| SurrealDB + SurrealKit | 3.2.4 / 0.6.3 | [database/README.md](database/README.md) |
+| SurrealDB + SurrealKit | 4.0.1 / 1.0.0-rc.1 | [database/README.md](database/README.md) |
 | Tailwind (layout utilities only) | v4, run by `dx` | [docs/styling.md](docs/styling.md) |
 
 **Your training data is probably wrong about these.** Dioxus 0.7 changed server

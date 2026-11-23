@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/Gateway3B/dioxus"><img alt="Dioxus 0.8 alpha" src="https://img.shields.io/badge/Dioxus-0.8.0--alpha.3-e96020"></a>
   <a href="https://crates.io/crates/g3-ui"><img alt="g3-ui" src="https://img.shields.io/crates/v/g3-ui?label=g3-ui"></a>
-  <a href="https://surrealdb.com"><img alt="SurrealDB 3" src="https://img.shields.io/badge/SurrealDB-3.2-ff00a0"></a>
+  <a href="https://surrealdb.com"><img alt="SurrealDB 4" src="https://img.shields.io/badge/SurrealDB-4.0-ff00a0"></a>
   <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
 </p>
 
@@ -86,7 +86,7 @@ date, and generates a project from the template and checks it.
 | Components | [g3-ui](https://github.com/g3techhq/g3-ui) | 30+ Ionic-style components with iOS and Material modes, dark mode, a desktop rail layout, and ARIA. Every screen is built from them |
 | Navigation | [g3-route-transitions](https://github.com/g3techhq/g3-route-transitions) | Push, sheet, and fade transitions declared on the route enum, with Android Back and the iOS edge swipe wired to the same animation |
 | Device APIs | [g3-native-plugins](https://github.com/g3techhq/g3-native-plugins) | Share sheet, clipboard, system browser, and system Back today; storage, auth, deep links, location, purchases, and media one feature flag away |
-| Database | [SurrealDB 3](https://surrealdb.com) + [SurrealKit](https://crates.io/crates/surrealkit) | Schema as files, applied automatically in development and through reviewed rollouts in production |
+| Database | [SurrealDB 4](https://surrealdb.com) + [SurrealKit](https://crates.io/crates/surrealkit) | Schema as files, applied automatically in development and through reviewed rollouts in production |
 | Server & auth | axum + `axum_session` | Session cookies stored in SurrealDB, a guard that protects every endpoint by default, guest sign-in, sign-out, and account deletion |
 | Styling | g3-ui `Theme` + Tailwind v4 | Brand the app in one function. Tailwind for layout, nothing to install |
 | Quality | clippy, rustfmt, Biome, typos, cargo-deny, Playwright, lefthook | `just quality` runs what CI runs |

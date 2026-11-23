@@ -122,3 +122,9 @@ The review step is the point of the whole mechanism. Read the plan.
 See [../docs/deployment.md](../docs/deployment.md) for deploy ordering — additive
 changes go before the code that uses them, destructive ones after the last code
 that referenced them.
+
+## Upgrading a v3 datastore
+
+Use the [platform upgrade procedure](https://github.com/g3techhq/g3-platform/blob/main/docs/surrealdb-upgrades.md) to prepare a copy.
+For local Compose, point `SURREALDB_DATA_DIR` at the prepared directory and start the database.
+Install SurrealKit 1.0.0-rc.1 before running schema commands against v4.

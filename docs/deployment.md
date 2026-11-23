@@ -91,7 +91,7 @@ services:
     restart: "no"
 
   db:
-    image: surrealdb/surrealdb:v3.2.4
+    image: surrealdb/surrealdb:v4.0.1
     restart: always
     command:
       - start

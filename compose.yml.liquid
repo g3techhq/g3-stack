@@ -6,11 +6,11 @@ services:
     user: "0:0"
     command: ["chown", "-R", "65532:65532", "/data"]
     volumes:
-      - ./data:/data
+      - ${SURREALDB_DATA_DIR:-./data}:/data
     restart: "no"
 
   db:
-    image: surrealdb/surrealdb:v3.2.4
+    image: surrealdb/surrealdb:v4.0.1
     container_name: {{ project-name }}-db
     ports:
       # Bound to loopback: Docker's published ports bypass the host firewall,
@@ -30,7 +30,7 @@ services:
       # SurrealDB rewrites its write-ahead log under here constantly, so
       # expect the odd `dx serve` hot-reload notice mentioning `data/` — it is
       # the watcher noticing the database, not your code.
-      - ./data:/data
+      - ${SURREALDB_DATA_DIR:-./data}:/data
     depends_on:
       # The image writes as UID/GID 65532. A new bind mount is commonly owned
       # by root, so initialize its ownership before SurrealDB opens SurrealKV.

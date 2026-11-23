@@ -2,7 +2,7 @@
 name = "g3-app"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89.0"
+rust-version = "1.95"
 publish = false
 description = "A cross-platform app on the g3 stack: Dioxus, SurrealDB, g3-ui, g3-route-transitions, and g3-native-plugins."
 
@@ -53,7 +53,7 @@ g3-cache = "0.3"
 # `surrealdb-types` carries the `SurrealValue` derive and the `Datetime` type
 # used in structs that cross the wire, so it is NOT server-only — the full
 # `surrealdb` client below is. Record ids come from g3-auth (above).
-surrealdb-types = "=3.2.4"
+surrealdb-types = "=4.0.1"
 cfg-if = "1.0.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -65,8 +65,8 @@ strum_macros = "0.28.0"
 url = "2.5"
 
 # --- Server only ----------------------------------------------------------
-surrealdb = { version = "=3.2.4", optional = true }
-surrealkit = { version = "0.6.3", default-features = false, optional = true }
+surrealdb = { version = "=4.0.1", optional = true }
+surrealkit = { version = "=1.0.0-rc.1", default-features = false, features = ["embedded"], optional = true }
 tokio = { version = "1.42", features = ["full"], optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std", "json", "env-filter"], optional = true }
