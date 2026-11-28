@@ -15,11 +15,11 @@ description = "A cross-platform app on the g3 stack: Dioxus, SurrealDB, g3-ui, g
 # `[patch.crates-io]` at the end), and `dx` must be built from the same fork:
 #
 #     cargo install --git https://github.com/Gateway3B/dioxus --branch main dioxus-cli --locked
-dioxus = { version = "=0.8.0-alpha.3", features = ["router", "fullstack"] }
-dioxus-fullstack = "=0.8.0-alpha.3"
+dioxus = { version = "=0.8.0-alpha.4", features = ["router", "fullstack"] }
+dioxus-fullstack = "=0.8.0-alpha.4"
 # Exact too: each icons alpha is built against one Dioxus alpha.
 dioxus-icons = "=0.2.0-alpha.3"
-manganis = "=0.8.0-alpha.3"
+manganis = "=0.8.0-alpha.4"
 
 # --- The g3 libraries -----------------------------------------------------
 # The three move together: g3-ui's `transitions` feature and
