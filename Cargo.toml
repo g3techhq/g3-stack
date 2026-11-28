@@ -18,7 +18,7 @@ description = "A cross-platform app on the g3 stack: Dioxus, SurrealDB, g3-ui, g
 dioxus = { version = "=0.8.0-alpha.4", features = ["router", "fullstack"] }
 dioxus-fullstack = "=0.8.0-alpha.4"
 # Exact too: each icons alpha is built against one Dioxus alpha.
-dioxus-icons = "=0.2.0-alpha.3"
+dioxus-icons = "=0.2.0-alpha.4"
 manganis = "=0.8.0-alpha.4"
 
 # --- The g3 libraries -----------------------------------------------------
@@ -228,12 +228,11 @@ dioxus-signals = { git = "https://github.com/Gateway3B/dioxus", branch = "main" 
 dioxus-vdom-template = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 lazy-js-bundle = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 manganis = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
-# The published 0.2.0-alpha.3 depends on `dioxus-core-template`, which
-# upstream renamed to `dioxus-vdom-template`.
-dioxus-icons = { git = "https://github.com/Gateway3B/dioxus-icons", branch = "main" }
-# Through g3-ui. The published 0.8.0-alpha.3 still reaches into
-# `dioxus::dioxus_core`, which the fork no longer has.
-dioxus-sdk-time = { git = "https://github.com/Gateway3B/sdk", branch = "main" }
+# dioxus-icons 0.2.0-alpha.4 asks crates.io for these.
+dioxus-core = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
+dioxus-vdom = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
+# Replaces dioxus-sdk-time; part of the Dioxus repo since 0.8.0-alpha.4.
+dioxus-timers = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 # g3-auth's mobile cookie jar; the published 0.2 requires Dioxus 0.7.
 dioxus-cookie = { git = "https://github.com/Gateway3B/dioxus-cookie", branch = "main" }
 # The g3 crates are not published until Dioxus 0.8.0 is.
