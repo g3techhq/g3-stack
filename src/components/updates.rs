@@ -48,27 +48,21 @@ mod native {
         Updater::new().current_version().is_some()
     }
 
-    /// Polls the updater, which reports a state rather than events, while
-    /// the component is mounted. A page timer paces it, since no Rust timer
-    /// is shared by every build; `id` keeps two pollers apart.
-    fn use_updater_state(id: &'static str) -> Signal<UpdaterState> {
+    /// Polls the updater, which reports a state rather than events, every
+    /// half second while the component is mounted (the future stops with it).
+    fn use_updater_state() -> Signal<UpdaterState> {
         let mut state = use_signal(|| Updater::new().state());
         use_future(move || async move {
             if !configured() {
                 return;
             }
-            let mut tick = document::eval(&format!(
-                "clearInterval(window.{id}); window.{id} = setInterval(() => dioxus.send(true), 500);"
-            ));
-            while tick.recv::<bool>().await.is_ok() {
+            loop {
+                dioxus_timers::sleep(std::time::Duration::from_millis(500)).await;
                 let next = Updater::new().state();
                 if *state.peek() != next {
                     state.set(next);
                 }
             }
-        });
-        use_drop(move || {
-            let _ = document::eval(&format!("clearInterval(window.{id});"));
         });
         state
     }
@@ -91,7 +85,7 @@ mod native {
     pub fn UpdatePrompt() -> Element {
         let alerts = use_alert();
         let toast = use_toast();
-        let state = use_updater_state("__g3UpdatePromptTick");
+        let state = use_updater_state();
         // The step already offered, per version, so a poll does not ask
         // again. "Later" stops offering for the rest of this launch.
         let mut offered = use_signal(|| None::<(String, &'static str)>);
@@ -173,7 +167,7 @@ mod native {
     #[component]
     pub fn AppUpdates() -> Element {
         let toast = use_toast();
-        let mut state = use_updater_state("__g3AppUpdatesTick");
+        let mut state = use_updater_state();
 
         if !configured() {
             return rsx! {};

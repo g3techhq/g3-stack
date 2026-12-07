@@ -143,10 +143,25 @@ fn main() {
     // Before launch too, so the update prompt finds the updater ready. Only
     // the sideloaded build has one.
     updater::configure();
-    #[cfg(feature = "mobile")]
+    // Dioxus Native: the Blitz renderer instead of a web view.
+    #[cfg(feature = "native")]
+    dioxus_native::launch_cfg(
+        App,
+        vec![],
+        vec![Box::new(dioxus_native::Config::new().with_native_svg(true))],
+    );
+    #[cfg(all(feature = "mobile", not(feature = "native")))]
     dioxus::LaunchBuilder::new()
         .with_cfg(dioxus::mobile::Config::new().with_custom_head(app::native_head()))
         .launch(App);
-    #[cfg(not(feature = "mobile"))]
+    #[cfg(not(any(feature = "mobile", feature = "native")))]
     dioxus::launch(App);
+}
+
+/// Dioxus Native on Android starts a native activity here rather than at `main`.
+#[cfg(all(feature = "native", target_os = "android"))]
+#[unsafe(no_mangle)]
+pub fn android_main(android_app: dioxus_native::AndroidApp) {
+    dioxus_native::set_android_app(android_app);
+    main();
 }

@@ -26,6 +26,7 @@ use strum_macros::{Display, EnumString};
 /// `document::Link` below is not redundant with it: desktop and mobile
 /// bundles only collect assets something links at runtime, so the static head
 /// entry alone never reaches them.
+#[cfg(not(feature = "native"))]
 const TAILWIND_CSS: Asset = asset!(
     "/assets/tailwind.css",
     AssetOptions::css().with_static_head(true)
@@ -261,7 +262,7 @@ fn ThemedShell() -> Element {
         // another's. Everything inside the provider is ordered the same way
         // on both sides.
         document::Link { rel: "icon", r#type: "image/svg+xml", href: FAVICON }
-        document::Link { rel: "stylesheet", href: TAILWIND_CSS }
+        Stylesheets {}
 
         // Mounted unconditionally. The provider renders nothing but its
         // children, and only installs the plugin context on targets that have
@@ -381,4 +382,20 @@ mod transition_tests {
         // build starts its router here. Both depend on it staying `/`.
         assert_eq!(Route::Splash {}.to_string(), "/");
     }
+}
+
+/// The app's stylesheet. Dioxus Native loads no asset stylesheets, so it gets
+/// the text instead.
+#[component]
+fn Stylesheets() -> Element {
+    #[cfg(feature = "native")]
+    let stylesheet = rsx! {
+        document::Style { {include_str!("../assets/tailwind.css")} }
+    };
+    #[cfg(not(feature = "native"))]
+    let stylesheet = rsx! {
+        document::Link { rel: "stylesheet", href: TAILWIND_CSS }
+    };
+
+    stylesheet
 }
