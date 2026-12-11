@@ -1,0 +1,85 @@
+# Hosted mode
+
+Hosted is how the g3 apps run on phones and desktops: the app's **web build**
+runs inside the platform's WebView, and a small native **host** in the app
+serves it and does what a page cannot. The design is `G3-WASM-WEBVIEW.md` in
+the [Dioxus fork](https://github.com/Gateway3B/dioxus). It replaces the
+"Rust drives the page across the WebView bridge" model of a plain `mobile` or
+`desktop` build, so every interaction runs in the page, as on the web.
+
+## Building
+
+```bash
+# A device or emulator, with the page hot-reloading from dx's devserver:
+dx serve --android --hosted
+dx serve --ios --hosted
+dx serve --windows --hosted
+# An installable build, with the page bundled:
+dx build --android --hosted --release
+dx bundle --windows --hosted --release
+```
+
+`--hosted` builds the app twice: the web build with the `hosted-page`
+feature, bundled into the app as `www/`, and the native app with
+`hosted-host`, to which dx adds `mobile` or `desktop` for the platform. Under
+`dx serve` the page comes from the devserver instead (RSX hot reload on the
+device; a Rust change rebuilds the page and reloads it). Code that only the
+host runs is built once: restart `dx serve` after changing it.
+
+## What is automatic
+
+An app adds the two features (see `Cargo.toml`) and nothing else:
+
+- **Launch.** `dioxus::launch(App)` (or `LaunchBuilder`) starts the host in a
+  host build. A desktop `Config` passed with `with_cfg` sets its window.
+- **The page's origin.** `http://127.0.0.1:<port>`, the port fixed from the
+  bundle identifier dx builds in, so the page's storage stays put between
+  launches.
+- **The backend.** Every request the page makes that is not a page file goes
+  to the app's server URL (`server_url::configure`, which calls
+  `dioxus::fullstack::set_server_url`), through the native cookie jar, so the
+  session is the one the native build keeps.
+- **Plugins.** g3-native-plugins' `hosted-page` and `hosted-host` carry Back,
+  the media session, dark mode, deep links, clipboard and share, external
+  links, and the updater from the page to the host. g3-route-transitions'
+  `hosted` turns Back on in the page.
+
+## What an app writes: `#[host]` functions
+
+Anything else a page cannot do (a file dialog, a licence check against the
+machine, the phone's own APIs) is a `#[host]` function:
+
+```rust
+use dioxus::prelude::*;
+
+#[host]
+pub async fn pick_folder() -> Result<Option<String>, HostError> {
+    let folder = rfd::AsyncFileDialog::new().pick_folder().await;
+    Ok(folder.map(|folder| folder.path().display().to_string()))
+}
+```
+
+Call it from any component, in every build. In a hosted page it calls the
+host; in the host, and in a native build that is not hosted, it runs the body;
+in a plain browser it returns `HostError::unavailable()`. The body is never
+compiled for wasm, so it can use native-only crates. Arguments and the `Ok`
+value cross as JSON (owned, `Serialize`, `Deserialize`), and the body's
+future must be `Send`; move blocking work into `spawn_blocking`.
+
+## Porting an app
+
+1. Add `hosted-page` and `hosted-host` as in this `Cargo.toml`.
+2. Look for `#[cfg(target_os = "android")]`, `target_os = "ios"`,
+   `feature = "mobile"` and `feature = "desktop"` in **UI code**. The page is a
+   wasm build, so those branches no longer run on the phone. Each is one of:
+   - a plugin call: nothing to do, the plugin forwards;
+   - native work: move it into a `#[host]` function and call that;
+   - a layout or wording choice: decide it from the page itself (g3-ui's
+     platform, `dioxus::hosted::is_hosted()`), not from the target.
+3. Native-only dependencies the page used directly move behind `#[host]`.
+4. Build both ways (`dx build --android --hosted`, and `--windows` if the app
+   ships there), and try the app's own native features on a device.
+
+The page keeps browser storage (`localStorage`, IndexedDB) under its own
+origin. The host's encrypted key-value store
+(`g3_native_plugins::KeyValueStore`) is reached from a `#[host]` function.

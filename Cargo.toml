@@ -110,6 +110,21 @@ sideload = [
     "g3-native-plugins/updater-install",
 ]
 
+# Hosted mode (the Dioxus fork's G3-WASM-WEBVIEW.md, docs/hosted.md): the web
+# build runs in the platform's WebView, served by a native host in the app.
+# `dx build --android --hosted` (or --ios, --windows) turns both on:
+# `hosted-page` for the web build it bundles, `hosted-host` for the app around
+# it. dx adds `mobile` or `desktop` to the host itself.
+hosted-page = [
+    "dioxus/hosted-page",
+    "g3-native-plugins/hosted-page",
+    "g3-route-transitions/hosted",
+]
+hosted-host = [
+    "dioxus/hosted",
+    "g3-native-plugins/hosted-host",
+]
+
 server = [
     "dep:tracing",
     "dep:tracing-subscriber",
