@@ -109,7 +109,7 @@ origin. The host's encrypted key-value store
   `web = ["dioxus/web"]` feature so the page has a renderer.
 - **Startup values:** what the first render needs synchronously (a data
   folder, a mode) goes in `HostConfig::with_startup_fn(key, ..)`, which the
-  page reads from `window.__g3host.app[key]`; a native build reads it
+  page reads with `dioxus::hosted::startup_value::<T>(key)`; a native build reads it
   directly.
 - **Blocking work in `#[host]` bodies:** a native build runs them on the UI
   thread, so file IO, encoding or long jobs go to a thread
