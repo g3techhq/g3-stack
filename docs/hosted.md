@@ -26,6 +26,27 @@ feature, bundled into the app as `www/`, and the native app with
 device; a Rust change rebuilds the page and reloads it). Code that only the
 host runs is built once: restart `dx serve` after changing it.
 
+## Releases and page updates
+
+Every release of a g3 app is hosted (`--hosted --release`). Each release also
+publishes the page on its own, so installed apps can update the page over the
+air:
+
+- The release puts each platform's page under `pages` in the update feed.
+  The host of a sideloaded or directly installed build (one whose updater is
+  configured) installs a newer page without asking, and serves it from its
+  next launch.
+- A page reaches only hosts that speak its protocol (`abi`) and are at least
+  as new as the release it was built against (`host_min`). A page that never
+  finishes its first render is dropped after two launches, and the bundled
+  page comes back.
+- `publish-dev.mjs --page-only` (g3-platform) or Tawny's `just publish-page`
+  publish pages alone. Use them only for a change to the page: no new
+  `#[host]` function, host route, plugin or native dependency.
+
+How it is built: the fork's `G3-WASM-WEBVIEW.md` ("Updates"), and
+g3-native-plugins' README ("Over-the-air pages").
+
 ## What is automatic
 
 An app adds the two features (see `Cargo.toml`) and nothing else:
