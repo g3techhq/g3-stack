@@ -120,3 +120,8 @@ origin. The host's encrypted key-value store
   native build's asset handler uses.
 - **Safe area** is not bridged yet: a hosted page's `SafeArea::start` and
   `set_bars_hidden` do nothing, so call them from `#[host]` functions.
+- **Time in the page:** `std::time::{Instant, SystemTime}` panic in wasm; use
+  `web-time`. `tokio::time::sleep` does not run there; use
+  `dioxus::timers::sleep`.
+- **Ordering:** a page that queues writes to the host must let them land
+  before a host call that reads them.
