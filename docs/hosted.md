@@ -83,3 +83,24 @@ future must be `Send`; move blocking work into `spawn_blocking`.
 The page keeps browser storage (`localStorage`, IndexedDB) under its own
 origin. The host's encrypted key-value store
 (`g3_native_plugins::KeyValueStore`) is reached from a `#[host]` function.
+
+## What the ports have taught
+
+- **`sideload` must not turn on `mobile`.** dx gives the page the same
+  `--features` as the host, so a feature that pulls in `mobile` puts native
+  code into the wasm build. Release scripts already pass `mobile,sideload`.
+- **Choosing by platform:** `dioxus::hosted::platform()` is the OS the app runs
+  on, native or hosted. It answers "linux" or "windows" on a server, so for
+  anything the server renders, narrow it to android/ios first.
+- **Plugins in a `#[host]` function:** every plugin handle has a public
+  `new()`, so host code holds one directly (on one thread if it is not
+  `Send`). `NativePlugins` is for components.
+- **Downloads:** a WebView ignores blob download links; share the file instead.
+- **Data moves:** what a native build kept natively but the page now keeps in
+  browser storage (progress, caches) starts empty the first time an install
+  runs hosted. Carry it over with a one-time `#[host]` read of the old keys
+  where losing it matters.
+- **Not bridged yet:** in-app purchases (call the plugin from `#[host]`
+  functions), geolocation (the WebView's own API works for a page).
+- **WebSockets** (fullstack websocket server functions) pass through the host
+  to the backend with the session cookie.
