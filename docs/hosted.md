@@ -104,3 +104,14 @@ origin. The host's encrypted key-value store
   functions), geolocation (the WebView's own API works for a page).
 - **WebSockets** (fullstack websocket server functions) pass through the host
   to the backend with the session cookie.
+- **Desktop-first apps:** when `default` is `desktop`, add
+  `web = ["dioxus/web"]` so dx has a feature for the page build.
+- **Blocking work in `#[host]` bodies:** a native build runs them on the UI
+  thread, so file IO, encoding or long jobs go to a thread
+  (`tokio::task::spawn_blocking`); long jobs run in the host and the page polls
+  their progress.
+- **Big data stays in the host:** pass ids and paths, and serve media from a
+  host route (`HostConfig::default().with_routes(..)`) at the same URL the
+  native build's asset handler uses.
+- **Safe area** is not bridged yet: a hosted page's `SafeArea::start` and
+  `set_bars_hidden` do nothing, so call them from `#[host]` functions.
