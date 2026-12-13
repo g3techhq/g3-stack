@@ -33,9 +33,12 @@ publishes the page on its own, so installed apps can update the page over the
 air:
 
 - The release puts each platform's page under `pages` in the update feed.
-  The host of a sideloaded or directly installed build (one whose updater is
-  configured) installs a newer page without asking, and serves it from its
-  next launch.
+  The host installs a newer page without asking, and serves it from its next
+  launch. Direct builds take pages through their in-app updater. Store
+  builds take them too (g3-brand's `page-updates`, which each app's
+  `hosted-host` turns on, and `configure_page_updates` in `updater::configure`).
+  They use their channel's feed and only the page published for their store
+  (`--page android-google_play=…`), and never offer the app itself.
 - A page reaches only hosts that speak its protocol (`abi`) and are at least
   as new as the release it was built against (`host_min`). A page that never
   finishes its first render is dropped after two launches, and the bundled
