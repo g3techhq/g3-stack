@@ -33,12 +33,13 @@ publishes the page on its own, so installed apps can update the page over the
 air:
 
 - The release puts each platform's page under `pages` in the update feed.
-  The host installs a newer page without asking, and serves it from its next
-  launch. Direct builds take pages through their in-app updater. Store
-  builds take them too (g3-brand's `page-updates`, which each app's
-  `hosted-host` turns on, and `configure_page_updates` in `updater::configure`).
-  They use their channel's feed and only the page published for their store
-  (`--page android-google_play=…`), and never offer the app itself.
+  The host fetches, verifies and installs a newer page itself, without
+  asking, and serves it from its next launch (the fork's
+  `dioxus::hosted::pages`). g3-brand's `page-updates`, which each app's
+  `hosted-host` turns on, points it at the app's feeds: a direct build reads
+  the feed its in-app updater reads (`configure_updater`), a store build its
+  channel's feed and only the page published for its store
+  (`configure_page_updates`; `--page android-google_play=…`).
 - A page reaches only hosts that speak its protocol (`abi`) and are at least
   as new as the release it was built against (`host_min`). A page that never
   finishes its first render is dropped after two launches, and the bundled
@@ -47,8 +48,7 @@ air:
   publish pages alone. Use them only for a change to the page: no new
   `#[host]` function, host route, plugin or native dependency.
 
-How it is built: the fork's `G3-WASM-WEBVIEW.md` ("Updates"), and
-g3-native-plugins' README ("Over-the-air pages").
+How it is built: the fork's `G3-WASM-WEBVIEW.md` ("Updates").
 
 ## What is automatic
 
