@@ -1,7 +1,6 @@
 name: Rust readability
 
-# Manual only, like pr-ci.yml (2026-12-14): no Actions minutes to spare.
-on: [workflow_dispatch]
+on: [push, pull_request]
 
 permissions:
   contents: read
