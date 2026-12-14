@@ -236,8 +236,7 @@ fn Legal() -> Element {
     // replace the app, with no way back.
     let open = move |url: &'static str| {
         cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-            let mut plugins = plugins;
-            if let Err(error) = plugins.external_url.write().open(url) {
+            if let Err(error) = plugins.external_url.open(url) {
                 toast.error(format!("Could not open the browser: {error}"));
             }
         } else {
@@ -310,7 +309,7 @@ fn NativePluginDemos() -> Element {
         target_os = "android",
         target_os = "ios"
     ))]
-    let mut plugins = use_context::<g3_native_plugins::NativePlugins>();
+    let plugins = use_context::<g3_native_plugins::NativePlugins>();
 
     rsx! {
         Card { title: "Native plugins",
@@ -323,10 +322,13 @@ fn NativePluginDemos() -> Element {
                     detail: ItemDetail::Hide,
                     onclick: move |_| {
                         cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            match plugins.clipboard.write().copy_to_clipboard("Sent from the g3 stack".to_string()) {
-                                Ok(()) => { toast.success("Copied to clipboard."); }
-                                Err(error) => { toast.error(format!("Clipboard unavailable: {error}")); }
-                            }
+                            let clipboard = plugins.clipboard;
+                            spawn(async move {
+                                match clipboard.copy_to_clipboard("Sent from the g3 stack".to_string()).await {
+                                    Ok(()) => { toast.success("Copied to clipboard."); }
+                                    Err(error) => { toast.error(format!("Clipboard unavailable: {error}")); }
+                                }
+                            });
                         }}
                     },
                 }
@@ -339,9 +341,12 @@ fn NativePluginDemos() -> Element {
                         cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
                             // Browsers without Web Share return an error rather
                             // than doing nothing, so the app can say so.
-                            if let Err(error) = plugins.clipboard.write().share("Built on the g3 stack".to_string()) {
-                                toast.error(format!("Sharing unavailable here: {error}"));
-                            }
+                            let clipboard = plugins.clipboard;
+                            spawn(async move {
+                                if let Err(error) = clipboard.share("Built on the g3 stack".to_string()).await {
+                                    toast.error(format!("Sharing unavailable here: {error}"));
+                                }
+                            });
                         }}
                     },
                 }
@@ -352,7 +357,7 @@ fn NativePluginDemos() -> Element {
                     detail: ItemDetail::Hide,
                     onclick: move |_| {
                         cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            if let Err(error) = plugins.external_url.write().open("https://dioxuslabs.com/learn/0.7/") {
+                            if let Err(error) = plugins.external_url.open("https://dioxuslabs.com/learn/0.7/") {
                                 toast.error(format!("Could not open the browser: {error}"));
                             }
                         }}

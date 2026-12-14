@@ -48,27 +48,23 @@ mod native {
         Updater::new().current_version().is_some()
     }
 
-    /// Polls the updater, which reports a state rather than events, while
-    /// the component is mounted. A page timer paces it, since no Rust timer
-    /// is shared by every build; `id` keeps two pollers apart.
-    fn use_updater_state(id: &'static str) -> Signal<UpdaterState> {
+    /// The updater's state, following each change it reports while the
+    /// component is mounted.
+    fn use_updater_state() -> Signal<UpdaterState> {
         let mut state = use_signal(|| Updater::new().state());
         use_future(move || async move {
             if !configured() {
                 return;
             }
-            let mut tick = document::eval(&format!(
-                "clearInterval(window.{id}); window.{id} = setInterval(() => dioxus.send(true), 500);"
-            ));
-            while tick.recv::<bool>().await.is_ok() {
-                let next = Updater::new().state();
+            let updater = Updater::new();
+            loop {
+                // Owned, so no borrow is held across the wait.
+                let seen = state.peek().clone();
+                let next = updater.state_changed(&seen).await;
                 if *state.peek() != next {
                     state.set(next);
                 }
             }
-        });
-        use_drop(move || {
-            let _ = document::eval(&format!("clearInterval(window.{id});"));
         });
         state
     }
@@ -91,8 +87,8 @@ mod native {
     pub fn UpdatePrompt() -> Element {
         let alerts = use_alert();
         let toast = use_toast();
-        let state = use_updater_state("__g3UpdatePromptTick");
-        // The step already offered, per version, so a poll does not ask
+        let state = use_updater_state();
+        // The step already offered, per version, so a change does not ask
         // again. "Later" stops offering for the rest of this launch.
         let mut offered = use_signal(|| None::<(String, &'static str)>);
         let mut declined = use_signal(|| false);
@@ -154,7 +150,7 @@ mod native {
                     declined.set(true);
                     return;
                 }
-                let mut updater = Updater::new();
+                let updater = Updater::new();
                 let started = if step == "download" {
                     downloading.set(true);
                     updater.start_download()
@@ -173,7 +169,7 @@ mod native {
     #[component]
     pub fn AppUpdates() -> Element {
         let toast = use_toast();
-        let mut state = use_updater_state("__g3AppUpdatesTick");
+        let mut state = use_updater_state();
 
         if !configured() {
             return rsx! {};
@@ -201,7 +197,7 @@ mod native {
                                 size: ButtonSize::Sm,
                                 start: rsx! { Download { size: 16 } },
                                 onclick: move |_| {
-                                    let mut updater = Updater::new();
+                                    let updater = Updater::new();
                                     let started = match action {
                                         Action::Check => updater.start_check(),
                                         Action::Download => updater.start_download(),

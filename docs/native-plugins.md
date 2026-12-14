@@ -43,12 +43,17 @@ provisioning, and the platform differences each one surfaces.
 
 ## Calling one
 
-`NativePluginsProvider` is already mounted in `src/app.rs`. Get the handle from
-context and call through it:
+`NativePluginsProvider` is already mounted in `src/app.rs`. Get the handles from
+context and call through them. Each field is a plain `Copy` handle with `&self`
+methods; a call that waits for the platform is an `async fn`, so copy the handle
+out and await it in a task:
 
 ```rust
-let mut plugins = use_context::<g3_native_plugins::NativePlugins>();
-plugins.clipboard.write().copy_to_clipboard("Hello".to_string())?;
+let plugins = use_context::<g3_native_plugins::NativePlugins>();
+let clipboard = plugins.clipboard;
+spawn(async move {
+    let _ = clipboard.copy_to_clipboard("Hello".to_string()).await;
+});
 ```
 
 ### The cfg pattern, and why it matters
@@ -61,13 +66,16 @@ HTML. So the context lookup and the call are gated; **the markup is not**:
 #[component]
 fn ShareButton() -> Element {
     #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))]
-    let mut plugins = use_context::<g3_native_plugins::NativePlugins>();
+    let plugins = use_context::<g3_native_plugins::NativePlugins>();
 
     rsx! {
         Button {
             onclick: move |_| {
                 cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                    let _ = plugins.clipboard.write().share("Built on the g3 stack".to_string());
+                    let clipboard = plugins.clipboard;
+                    spawn(async move {
+                        let _ = clipboard.share("Built on the g3 stack".to_string()).await;
+                    });
                 }}
             },
             "Share"
@@ -83,41 +91,43 @@ in a way that surfaces as unrelated event handlers silently doing nothing.
 `NativePluginDemos` in `src/components/settings.rs` is a working example with
 three plugins.
 
-### Results arrive by polling
+### Results arrive by awaiting
 
-Plugins whose answer comes back later — sign-in, location, purchases — use
-start-and-poll rather than `async`. (For Google and Apple sign-in you do not
-write this loop: `g3_auth::google::GoogleSignIn` and `g3_auth::apple::AppleSignIn`
-run it and post the credential to the server; see
-[authentication.md](authentication.md). The shape is the same for any plugin
-you add.)
+Plugins whose answer comes back later — sign-in, location, purchases — are
+`async fn`s that return it: the native side notifies Rust when the answer is
+stored, and the waiting task wakes. Nothing polls. (For Google and Apple
+sign-in you do not write this: `g3_auth::google::GoogleSignIn` and
+`g3_auth::apple::AppleSignIn` do it and post the credential to the server;
+see [authentication.md](authentication.md).)
 
 ```rust
 let challenge = prepare_apple_signin(true, None).await?;
-plugins
-    .auth
-    .write()
-    .start_apple_auth(&challenge.state, &challenge.nonce)?;
+let auth = plugins.auth;
+// `Ok(None)` is a cancel.
+if let Some(credential) = auth
+    .sign_in_with_apple(&challenge.state, &challenge.nonce)
+    .await?
+{
+    // Consume the stored challenge, compare state, verify the hashed
+    // nonce in the ID token, and exchange authorization_code.
+}
+```
 
+What arrives on its own — deep links, notification taps, pushes, purchases
+completed elsewhere — is a stream, `async fn next_…()`, read from one loop:
+
+```rust
 use_future(move || async move {
-    loop {
-        if let Ok(Some(credential)) = plugins.auth.write().poll_auth_result() {
-            // Consume the stored challenge, compare state, verify the hashed
-            // nonce in the ID token, and exchange authorization_code.
-            break;
-        }
-        if !plugins.auth.write().is_auth_awaiting() {
-            break; // cancelled
-        }
-        // Any async sleep works here; `tokio::time::sleep` is already in the
-        // mobile build. `gloo-timers` is the usual choice for a web one.
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    let deep_links = plugins.deep_links;
+    while let Ok(url) = deep_links.next_link().await {
+        // Navigate.
     }
 });
 ```
 
-The native side delivers on a platform callback that a blocked Dioxus task
-would never see, and a poll loop keeps the UI responsive meanwhile.
+Where the plugin has nothing (the web, desktop) a request fails at once and a
+stream never yields, so the loop waits instead of spinning. The updater
+reports its state the same way: loop on `Updater::state_changed(&seen)`.
 
 ---
 

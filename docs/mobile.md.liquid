@@ -132,8 +132,8 @@ can open the app on that note. Three pieces:
    ```
 
 3. **Receive the URL.** Enable the `deep-links` feature, call
-   `DeepLinks::new().prepare()` in `main` before launch, and drain
-   `plugins.deep_links.write().take_link()` somewhere that can navigate. The
+   `DeepLinks::new().prepare()` in `main` before launch, and loop on
+   `plugins.deep_links.next_link().await` somewhere that can navigate. The
    crate README covers the cold-start and Android launch-mode details.
 
 ---
