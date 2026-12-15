@@ -33,7 +33,7 @@ g3-route-transitions = { version = "0.6", features = ["native-back"] }
 # dependency line serves web, Android, iOS, and the server build. Each feature
 # is a separate plugin; enable only the ones you call. The full list, and which
 # platforms each one works on, is in docs/native-plugins.md.
-g3-native-plugins = { version = "0.4.4", features = [
+g3-native-plugins = { version = "0.5", features = [
     "back-button",
     "clipboard",
     "external-url",
@@ -44,7 +44,7 @@ g3-native-plugins = { version = "0.4.4", features = [
 # `record-id` is `g3_auth::RecordId`: SurrealDB's own on the server, and on
 # web and mobile a copy with the same wire shape that keeps SurrealDB's `Value`
 # (regex, geometry) out of the client, about a megabyte of wasm.
-g3-auth = { version = "0.2.0", features = ["record-id"] }
+g3-auth = { version = "0.3", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"
@@ -118,11 +118,13 @@ sideload = [
 hosted-page = [
     "dioxus/hosted-page",
     "g3-native-plugins/hosted-page",
+    "g3-auth/hosted",
     "g3-route-transitions/hosted",
 ]
 hosted-host = [
     "dioxus/hosted",
     "g3-native-plugins/hosted-host",
+    "g3-auth/hosted",
 ]
 
 server = [

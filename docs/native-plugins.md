@@ -11,7 +11,7 @@ with Apple, system Back. One call site serves web, Android, and iOS.
 Each plugin is a Cargo feature. The template enables four:
 
 ```toml
-g3-native-plugins = { version = "0.4.4", features = ["back-button", "clipboard", "external-url", "safe-area"] }
+g3-native-plugins = { version = "0.5", features = ["back-button", "clipboard", "external-url", "safe-area"] }
 ```
 
 | Feature | Android | iOS | Web | What it does |
