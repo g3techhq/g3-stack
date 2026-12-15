@@ -92,6 +92,7 @@ fn refusal(bytes: Option<&[u8]>) -> Option<String> {
 /// Records an input rejection without formatting its parser cause. Parsers and
 /// upstream errors can embed uploaded contents, credentials or account details.
 pub fn user_error_logged(message: &str, _cause: &dyn std::fmt::Display) -> CapturedError {
+    #[cfg(feature = "server")]
     crate::telemetry::event("input_rejected");
     user_error(message)
 }
