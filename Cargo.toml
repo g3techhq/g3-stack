@@ -48,6 +48,8 @@ g3-auth = { version = "0.3", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"
+# Privacy-safe server logging: fixed-shape events only (see its README).
+g3-telemetry = { version = "0.1", optional = true }
 
 # --- Shared (client + server) --------------------------------------------
 # `surrealdb-types` carries the `SurrealValue` derive and the `Datetime` type
@@ -69,7 +71,6 @@ surrealdb = { version = "=4.0.1", optional = true }
 surrealkit = { version = "=1.0.0-rc.1", default-features = false, features = ["embedded"], optional = true }
 tokio = { version = "1.42", features = ["full"], optional = true }
 tracing = { version = "0.1", optional = true }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std", "json", "env-filter"], optional = true }
 axum = { version = "0.8.9", optional = true }
 axum-macros = { version = "0.5.0", optional = true }
 axum_session = { version = "0.20.1", optional = true }
@@ -128,8 +129,8 @@ hosted-host = [
 ]
 
 server = [
+    "dep:g3-telemetry",
     "dep:tracing",
-    "dep:tracing-subscriber",
     "dioxus/server",
     "g3-auth/server",
     "g3-cache/server",
@@ -253,6 +254,7 @@ dioxus-timers = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 # The g3 crates are not published until Dioxus 0.8.0 is.
 g3-auth = { git = "https://github.com/g3techhq/g3-auth", branch = "main" }
 g3-cache = { git = "https://github.com/g3techhq/g3-cache", branch = "main" }
+g3-telemetry = { git = "https://github.com/g3techhq/g3-telemetry", branch = "main" }
 g3-native-plugins = { git = "https://github.com/g3techhq/g3-native-plugins", branch = "main" }
 g3-route-transitions = { git = "https://github.com/g3techhq/g3-route-transitions", branch = "main" }
 g3-ui = { git = "https://github.com/g3techhq/g3-ui", branch = "main" }

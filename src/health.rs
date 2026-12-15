@@ -28,7 +28,7 @@ async fn ready(State(db): State<Arc<Surreal<Client>>>) -> impl IntoResponse {
             Json(json!({ "status": "ok", "database": "ok" })),
         ),
         Err(_) => {
-            eprintln!("event=database_readiness_failed");
+            crate::telemetry::event("database_readiness_failed");
             (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(json!({ "status": "degraded", "database": "unreachable" })),

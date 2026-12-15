@@ -50,6 +50,7 @@ pub async fn suppress_server_errors(request: Request, next: Next) -> Response {
     }
     let (mut parts, body) = response.into_parts();
     let bytes = to_bytes(body, MAX_ERROR_BODY).await.ok();
+    let refused = refusal(bytes.as_deref()).is_some();
     let body = sanitized_failure(bytes.as_deref());
     // Never reuse validators or an encoding from the discarded error body.
     parts.headers.remove(CONTENT_ENCODING);
@@ -61,30 +62,37 @@ pub async fn suppress_server_errors(request: Request, next: Next) -> Response {
         .headers
         .insert(CACHE_CONTROL, "private, no-store".parse().unwrap());
     parts.headers.insert(CONTENT_LENGTH, body.len().into());
-    Response::from_parts(parts, Body::from(body))
+    let mut response = Response::from_parts(parts, Body::from(body));
+    if refused {
+        crate::telemetry::Outcome::Refused.mark(&mut response);
+    }
+    response
 }
 
 #[cfg(feature = "server")]
 fn sanitized_failure(bytes: Option<&[u8]>) -> String {
-    let payload = bytes.and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok());
-    // Dioxus transports an intentional user refusal as HTTP 500 with its
-    // original 4xx code in the body. Keep only that written message. Malformed,
-    // oversized, plain-text and arbitrary-field errors are faults too.
-    if let Some(payload) = payload.as_ref()
-        && let Some(code) = payload.get("code").and_then(serde_json::Value::as_u64)
-        && (400..500).contains(&code)
-        && let Some(message) = payload.get("message").and_then(serde_json::Value::as_str)
-    {
-        return serde_json::json!({"message": message, "code": code}).to_string();
-    }
-    eprintln!("event=api_failure");
-    serde_json::json!({"message": SUPPRESSED, "code": 500}).to_string()
+    refusal(bytes)
+        .unwrap_or_else(|| serde_json::json!({"message": SUPPRESSED, "code": 500}).to_string())
+}
+
+/// A deliberate refusal's written message and code, rebuilt from those two
+/// fields only. Dioxus transports an intentional user refusal as HTTP 500 with
+/// its original 4xx code in the body. Malformed, oversized, plain-text and
+/// arbitrary-field errors are faults (`request_complete` reports them so).
+#[cfg(feature = "server")]
+fn refusal(bytes: Option<&[u8]>) -> Option<String> {
+    let payload = serde_json::from_slice::<serde_json::Value>(bytes?).ok()?;
+    let code = payload.get("code").and_then(serde_json::Value::as_u64)?;
+    let message = payload.get("message").and_then(serde_json::Value::as_str)?;
+    (400..500)
+        .contains(&code)
+        .then(|| serde_json::json!({"message": message, "code": code}).to_string())
 }
 
 /// Records an input rejection without formatting its parser cause. Parsers and
 /// upstream errors can embed uploaded contents, credentials or account details.
 pub fn user_error_logged(message: &str, _cause: &dyn std::fmt::Display) -> CapturedError {
-    eprintln!("event=input_rejected");
+    crate::telemetry::event("input_rejected");
     user_error(message)
 }
 
