@@ -14,6 +14,11 @@ pre-commit:
       run: sh scripts/check-local-dependencies.sh
     whitespace:
       run: git diff --cached --check
+    # The template's own repository only (`dx new` leaves the script out of
+    # a generated project). A stale twin makes `dx new` generate an app that
+    # does not build, and CI alone did not stop one reaching main.
+    template-twins:
+      run: sh -c '[ ! -f scripts/template.mjs ] || node scripts/template.mjs --check'
 
 pre-push:
   commands:

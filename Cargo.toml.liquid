@@ -33,7 +33,7 @@ g3-route-transitions = { version = "0.6", features = ["native-back"] }
 # dependency line serves web, Android, iOS, and the server build. Each feature
 # is a separate plugin; enable only the ones you call. The full list, and which
 # platforms each one works on, is in docs/native-plugins.md.
-g3-native-plugins = { version = "0.4.4", features = [
+g3-native-plugins = { version = "0.5", features = [
     "back-button",
     "clipboard",
     "external-url",
@@ -44,10 +44,12 @@ g3-native-plugins = { version = "0.4.4", features = [
 # `record-id` is `g3_auth::RecordId`: SurrealDB's own on the server, and on
 # web and mobile a copy with the same wire shape that keeps SurrealDB's `Value`
 # (regex, geometry) out of the client, about a megabyte of wasm.
-g3-auth = { version = "0.2.0", features = ["record-id"] }
+g3-auth = { version = "0.3", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"
+# Privacy-safe server logging: fixed-shape events only (see its README).
+g3-telemetry = { version = "0.1", optional = true }
 
 # --- Shared (client + server) --------------------------------------------
 # `surrealdb-types` carries the `SurrealValue` derive and the `Datetime` type
@@ -69,7 +71,6 @@ surrealdb = { version = "=4.0.1", optional = true }
 surrealkit = { version = "=1.0.0-rc.1", default-features = false, features = ["embedded"], optional = true }
 tokio = { version = "1.42", features = ["full"], optional = true }
 tracing = { version = "0.1", optional = true }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std", "json", "env-filter"], optional = true }
 axum = { version = "0.8.9", optional = true }
 axum-macros = { version = "0.5.0", optional = true }
 axum_session = { version = "0.20.1", optional = true }
@@ -110,9 +111,26 @@ sideload = [
     "g3-native-plugins/updater-install",
 ]
 
+# Hosted mode (the Dioxus fork's G3-WASM-WEBVIEW.md, docs/hosted.md): the web
+# build runs in the platform's WebView, served by a native host in the app.
+# `dx build --android --hosted` (or --ios, --windows) turns both on:
+# `hosted-page` for the web build it bundles, `hosted-host` for the app around
+# it. dx adds `mobile` or `desktop` to the host itself.
+hosted-page = [
+    "dioxus/hosted-page",
+    "g3-native-plugins/hosted-page",
+    "g3-auth/hosted",
+    "g3-route-transitions/hosted",
+]
+hosted-host = [
+    "dioxus/hosted",
+    "g3-native-plugins/hosted-host",
+    "g3-auth/hosted",
+]
+
 server = [
+    "dep:g3-telemetry",
     "dep:tracing",
-    "dep:tracing-subscriber",
     "dioxus/server",
     "g3-auth/server",
     "g3-cache/server",
@@ -233,14 +251,6 @@ dioxus-core = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 dioxus-vdom = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
 # Replaces dioxus-sdk-time; part of the Dioxus repo since 0.8.0-alpha.4.
 dioxus-timers = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }
-# g3-auth's mobile cookie jar; the published 0.2 requires Dioxus 0.7.
-dioxus-cookie = { git = "https://github.com/Gateway3B/dioxus-cookie", branch = "main" }
-# The g3 crates are not published until Dioxus 0.8.0 is.
-g3-auth = { git = "https://github.com/g3techhq/g3-auth", branch = "main" }
-g3-cache = { git = "https://github.com/g3techhq/g3-cache", branch = "main" }
-g3-native-plugins = { git = "https://github.com/g3techhq/g3-native-plugins", branch = "main" }
-g3-route-transitions = { git = "https://github.com/g3techhq/g3-route-transitions", branch = "main" }
-g3-ui = { git = "https://github.com/g3techhq/g3-ui", branch = "main" }
 
 [lints.clippy]
 cloned_instead_of_copied = "warn"
