@@ -10,6 +10,7 @@ use crate::{
 };
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{ClipboardCopy, ExternalLink, FileText, Share2, Shield};
+use g3_native_plugins::{Clipboard, ExternalUrl};
 use g3_ui::{
     Button, ButtonExpand, ButtonFill, Card, Color, Item, ItemDetail, List, ListLines, ListVariant,
     SegmentButton, SegmentGroup, Stack, Text, TextTone, use_alert, use_toast,
@@ -209,22 +210,11 @@ fn legal_link(url: Option<&'static str>) -> Option<&'static str> {
 /// Links to the privacy policy and terms, each shown when configured.
 ///
 /// Both builds read the same compile-time values, so the server and the
-/// hydrating client agree on whether a row exists; only the open is gated.
+/// hydrating client agree on whether a row exists.
 #[component]
 fn Legal() -> Element {
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
     let toast = use_toast();
-
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
-    let plugins = use_context::<g3_native_plugins::NativePlugins>();
+    let external_url = ExternalUrl::new();
 
     let privacy = legal_link(PRIVACY_POLICY_URL);
     let terms = legal_link(TERMS_URL);
@@ -235,13 +225,9 @@ fn Legal() -> Element {
     // In the system browser, not the app's webview: a page there would
     // replace the app, with no way back.
     let open = move |url: &'static str| {
-        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-            if let Err(error) = plugins.external_url.open(url) {
-                toast.error(format!("Could not open the browser: {error}"));
-            }
-        } else {
-            let _ = url;
-        }}
+        if let Err(error) = external_url.open(url) {
+            toast.error(format!("Could not open the browser: {error}"));
+        }
     };
 
     rsx! {
@@ -283,33 +269,18 @@ mod tests {
 
 /// Exercises g3-native-plugins.
 ///
-/// Note what is and is not gated. The `use_context` line and the plugin calls
-/// are behind `cfg`, because `NativePlugins` only exists on targets that have
-/// a client — the server build is an ordinary host binary. **The rendered
-/// tree is not gated**, and must not be: the server renders the HTML the WASM
-/// then hydrates, so a tree that differs between the two breaks hydration in
-/// ways that surface as unrelated event handlers going dead. Gate the call,
-/// never the markup.
-///
-/// Within the client targets nothing is gated, because a plugin with no
-/// implementation for the current platform compiles to an inert no-op rather
-/// than a build error. "Compiles everywhere" is not "works everywhere",
+/// Nothing here is gated. Each plugin is a handle made where it is used, and
+/// every handle and call exists on every target, the server build included,
+/// where a plugin with nothing to do is an inert no-op or answers `Err`. So
+/// the server renders the same tree the client hydrates: a tree that differs
+/// between the two breaks hydration in ways that surface as unrelated event
+/// handlers going dead. "Compiles everywhere" is not "works everywhere",
 /// though: check the table in docs/native-plugins.md before relying on one.
 #[component]
 fn NativePluginDemos() -> Element {
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
     let toast = use_toast();
-
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
-    let plugins = use_context::<g3_native_plugins::NativePlugins>();
+    let clipboard = Clipboard::new();
+    let external_url = ExternalUrl::new();
 
     rsx! {
         Card { title: "Native plugins",
@@ -321,15 +292,12 @@ fn NativePluginDemos() -> Element {
                     description: "To the system clipboard",
                     detail: ItemDetail::Hide,
                     onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            let clipboard = plugins.clipboard;
-                            spawn(async move {
-                                match clipboard.copy_to_clipboard("Sent from the g3 stack".to_string()).await {
-                                    Ok(()) => { toast.success("Copied to clipboard."); }
-                                    Err(error) => { toast.error(format!("Clipboard unavailable: {error}")); }
-                                }
-                            });
-                        }}
+                        spawn(async move {
+                            match clipboard.copy_to_clipboard("Sent from the g3 stack".to_string()).await {
+                                Ok(()) => { toast.success("Copied to clipboard."); }
+                                Err(error) => { toast.error(format!("Clipboard unavailable: {error}")); }
+                            }
+                        });
                     },
                 }
                 Item {
@@ -338,16 +306,14 @@ fn NativePluginDemos() -> Element {
                     description: "Opens the share sheet",
                     detail: ItemDetail::Hide,
                     onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            // Browsers without Web Share return an error rather
-                            // than doing nothing, so the app can say so.
-                            let clipboard = plugins.clipboard;
-                            spawn(async move {
-                                if let Err(error) = clipboard.share("Built on the g3 stack".to_string()).await {
-                                    toast.error(format!("Sharing unavailable here: {error}"));
-                                }
-                            });
-                        }}
+                        // Where there is no share sheet (desktop Firefox, macOS),
+                        // `share` copies the text instead; an `Err` is a
+                        // refusal, such as a dismissed sheet.
+                        spawn(async move {
+                            if let Err(error) = clipboard.share("Built on the g3 stack".to_string()).await {
+                                toast.error(format!("Sharing unavailable here: {error}"));
+                            }
+                        });
                     },
                 }
                 Item {
@@ -356,11 +322,9 @@ fn NativePluginDemos() -> Element {
                     description: "In the system browser",
                     detail: ItemDetail::Hide,
                     onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            if let Err(error) = plugins.external_url.open("https://dioxuslabs.com/learn/0.7/") {
-                                toast.error(format!("Could not open the browser: {error}"));
-                            }
-                        }}
+                        if let Err(error) = external_url.open("https://dioxuslabs.com/learn/0.7/") {
+                            toast.error(format!("Could not open the browser: {error}"));
+                        }
                     },
                 }
             }

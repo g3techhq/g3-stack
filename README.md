@@ -228,7 +228,7 @@ just quality        # everything CI runs
 | [Navigation](docs/navigation.md) | Transitions, history, system Back |
 | [Styling](docs/styling.md) | g3-ui first, theming, icons |
 | [Authentication](docs/authentication.md) | Sessions, the guard, adding sign-in providers |
-| [Native plugins](docs/native-plugins.md) | Device APIs and the cfg pattern |
+| [Native plugins](docs/native-plugins.md) | Device APIs, one call site on every target |
 | [Android and iOS](docs/mobile.md) | Running on devices, server URL, cookies, deep links, releasing |
 | [Deployment](docs/deployment.md) | Container, environment, schema rollouts, backups |
 | [Troubleshooting](docs/troubleshooting.md) | The problems people hit, and the fixes |

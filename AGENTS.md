@@ -14,9 +14,9 @@ your own domain.
 | --- | --- | --- |
 | Dioxus (fullstack, router) | 0.8.0-alpha.3, pinned `=`, from the [g3 fork](https://github.com/Gateway3B/dioxus) of `main` | [docs/dioxus/](docs/dioxus/README.md), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/) |
 | g3-ui (components, theme) | 0.7 | [docs/g3-ui.md](docs/g3-ui.md) |
-| g3-route-transitions (navigation) | 0.6 | [docs/navigation.md](docs/navigation.md) |
-| g3-native-plugins (device APIs) | 0.4 | [docs/native-plugins.md](docs/native-plugins.md) |
-| g3-auth (session guard, `#[public]`, `RecordId`) | 0.2 | [docs/authentication.md](docs/authentication.md) |
+| g3-route-transitions (navigation) | 0.7 | [docs/navigation.md](docs/navigation.md) |
+| g3-native-plugins (device APIs) | 0.7 | [docs/native-plugins.md](docs/native-plugins.md) |
+| g3-auth (session guard, `#[public]`, `RecordId`) | 0.4 | [docs/authentication.md](docs/authentication.md) |
 | g3-cache (client, server and CDN caches) | 0.3 | [docs/architecture.md](docs/architecture.md#data-and-the-caches) |
 | SurrealDB + SurrealKit | 4.0.1 / 1.0.0-rc.1 | [database/README.md](database/README.md) |
 | Tailwind (layout utilities only) | v4, run by `dx` | [docs/styling.md](docs/styling.md) |
@@ -244,11 +244,11 @@ pub async fn create_note(title: String, body: String) -> Result<Note> { .. }
 - `src/` compiles three ways. Server-only code sits behind
   `#[cfg(feature = "server")]`; server function *bodies* are already
   server-only.
-- **Gate calls, never markup.** The server renders HTML the client hydrates; a
-  tree that differs between builds silently kills event handlers. For native
-  plugins:
-  `#[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))]`
-  on the `use_context` line and `cfg_if::cfg_if!` inside the handler. See
+- **Never gate markup.** The server renders HTML the client hydrates; a
+  tree that differs between builds silently kills event handlers.
+- **Native plugins need no `cfg`.** Each is a handle made where it is used
+  (`Clipboard::new()`, `ExternalUrl::new()`); every handle and call exists on
+  every target, the server included. There is no provider or context. See
   `NativePluginDemos` in `src/components/settings.rs`.
 - Head elements (`document::Link` etc.) go inside `ThemedShell`, not beside a
   component that calls `use_server_future`.

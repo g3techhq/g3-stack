@@ -2,7 +2,7 @@
 
 How screens connect, how they animate, and how Back works on every platform.
 The library doing the work is
-[`g3-route-transitions`](https://github.com/g3techhq/g3-route-transitions) 0.5
+[`g3-route-transitions`](https://github.com/g3techhq/g3-route-transitions) 0.7
 with the `native-back` feature; its README is the full reference.
 
 ---

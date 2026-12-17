@@ -105,8 +105,8 @@ head elements below `AppStateProvider`, as `ThemedShell` does.
 
 **A click handler does nothing, only in the browser build**
 Hydration failed on that subtree, almost always because markup is behind a
-`cfg` that differs between the server and the client. Gate the call, not the
-`rsx!`. See [native-plugins.md](native-plugins.md).
+`cfg` that differs between the server and the client. Never gate the `rsx!`;
+native plugins need no `cfg` at all. See [native-plugins.md](native-plugins.md).
 
 **`already borrowed: BorrowMutError` panic**
 A signal borrow was held while the same signal was written, most often across an

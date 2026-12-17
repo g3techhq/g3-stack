@@ -220,17 +220,16 @@ Two consequences, both handled in the code and worth knowing:
 ```
 App
 └── AppStateProvider          AppState, loads the user once (server future)
-    └── ThemedShell           head links, then:
-        └── NativePluginsProvider
-            └── AppWrapper    theme tokens as CSS custom properties, iOS/MD mode,
-                │             the toast and alert host
-                └── Router
-                    └── RootLayout          native back navigation
-                        ├── Splash, SignIn
-                        ├── AppShell        tabs: header, Content, nav
-                        │                   (Notes, Settings)
-                        ├── SheetShell      NewNote, EditNote        (layer = sheet)
-                        └── AppShell        NoteDetail               (layer = stack_page)
+    └── ThemedShell           head links, starts Safe Area, then:
+        └── AppWrapper        theme tokens as CSS custom properties, iOS/MD mode,
+            │                 the toast and alert host
+            └── Router
+                └── RootLayout          native back navigation
+                    ├── Splash, SignIn
+                    ├── AppShell        tabs: header, Content, nav
+                    │                   (Notes, Settings)
+                    ├── SheetShell      NewNote, EditNote        (layer = sheet)
+                    └── AppShell        NoteDetail               (layer = stack_page)
 ```
 
 `AppWrapper` writes the theme as inline CSS custom properties on the shell
@@ -256,12 +255,9 @@ motion. `state::apply_mode` sets both; nothing should set one alone.
 
 The server renders HTML that the WASM client hydrates. **The rendered tree must
 be identical in both builds.** Markup gated on `cfg` breaks hydration in ways
-that surface as unrelated event handlers doing nothing. Gate the *call*, not the
-markup — see [native-plugins.md](native-plugins.md) for the pattern.
-
-`NativePluginsProvider` is mounted unconditionally for the same reason: it
-renders only its children, and installs its context only on targets that have
-one.
+that surface as unrelated event handlers doing nothing. Native plugins need no
+gate at all: every handle and call exists in the server build too — see
+[native-plugins.md](native-plugins.md).
 
 ---
 

@@ -15,7 +15,7 @@ use crate::{
 };
 use dioxus::prelude::*;
 use g3_auth::PublicRoutes;
-use g3_native_plugins::NativePluginsProvider;
+use g3_native_plugins::SafeArea;
 use g3_route_transitions::{
     RouteTransitions, use_browser_history_transitions, use_native_back_navigation,
 };
@@ -249,6 +249,15 @@ fn ThemedShell() -> Element {
     let color_scheme = (app_state.color_scheme)();
     // The browser's own Back and Forward buttons animate like the app's.
     use_browser_history_transitions::<Route>();
+    // Android 15 draws the app edge to edge, and its WebView reports the
+    // system bars' `env(safe-area-inset-*)` as 0, so g3-ui's header and tab
+    // bar would sit under them. After the first render, this keeps the
+    // `--g3-safe-area-*` variables g3-ui reads up to date. It does nothing on
+    // iOS, the web and the server, which report `env()` correctly or have no
+    // bars.
+    use_effect(|| {
+        let _ = SafeArea::new().start();
+    });
 
     rsx! {
         // Here, below `AppStateProvider`, rather than beside it in `App`.
@@ -263,19 +272,13 @@ fn ThemedShell() -> Element {
         document::Link { rel: "icon", r#type: "image/svg+xml", href: FAVICON }
         document::Link { rel: "stylesheet", href: TAILWIND_CSS }
 
-        // Mounted unconditionally. The provider renders nothing but its
-        // children, and only installs the plugin context on targets that have
-        // one, so the tree is the same shape everywhere — which is what
-        // hydration needs.
-        NativePluginsProvider {
-            // `AppWrapper` also hosts the toasts and alerts that `use_toast`
-            // and `use_alert` open, above every screen.
-            AppWrapper { theme: app_theme(color_scheme), mode, text_selection: false,
-                Router::<Route> {}
-                // Inside `AppWrapper`, whose alerts it asks with. Renders
-                // nothing outside the sideloaded build.
-                UpdatePrompt {}
-            }
+        // `AppWrapper` also hosts the toasts and alerts that `use_toast` and
+        // `use_alert` open, above every screen.
+        AppWrapper { theme: app_theme(color_scheme), mode, text_selection: false,
+            Router::<Route> {}
+            // Inside `AppWrapper`, whose alerts it asks with. Renders nothing
+            // outside the sideloaded build.
+            UpdatePrompt {}
         }
     }
 }

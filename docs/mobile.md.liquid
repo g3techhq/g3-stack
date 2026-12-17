@@ -115,25 +115,41 @@ can open the app on that note. Three pieces:
    ```
 
 2. **Prove you own it.** Serve `/.well-known/apple-app-site-association` and
-   `/.well-known/assetlinks.json` from that domain. `g3-native-plugins` has a
-   macro for each; add them to the server build. The auth guard already lets
-   `/.well-known/` through without a session:
+   `/.well-known/assetlinks.json` from that domain. `g3-native-plugins` builds
+   both files; with its `axum` feature each one is a router to merge into the
+   server's. Turn that feature on for the server build only, so the web and
+   mobile builds stay free of a web server:
+
+   ```toml
+   server = [
+       # ...
+       "g3-native-plugins/axum",
+   ]
+   ```
+
+   Then, in the server's `main` in `src/main.rs`, merge them beside the health
+   router, after the layers, so a platform's fetch needs no session (the auth
+   guard lets `/.well-known/` through either way):
 
    ```rust
-   g3_native_plugins::ios_app_site_association_route! {
-       team_id: "TEAMID",
-       bundle_id: "{% if bundle_id != "" %}{{ bundle_id }}{% else %}com.example.{{ project-name | remove: "-" }}{% endif %}",
-       paths: ["/notes/*"],
-   }
-   g3_native_plugins::android_asset_links_route! {
-       package_name: "{% if bundle_id != "" %}{{ bundle_id }}{% else %}com.example.{{ project-name | remove: "-" }}{% endif %}",
-       sha256_cert_fingerprints: ["AA:BB:.."],
-   }
+   use g3_native_plugins::deep_links::{AndroidAssetLinks, AppleAppSiteAssociation};
+
+   let apple = AppleAppSiteAssociation::new("TEAMID", "{% if bundle_id != "" %}{{ bundle_id }}{% else %}com.example.{{ project-name | remove: "-" }}{% endif %}", ["/notes/*"]).to_file();
+   let android = AndroidAssetLinks::new("{% if bundle_id != "" %}{{ bundle_id }}{% else %}com.example.{{ project-name | remove: "-" }}{% endif %}", ["AA:BB:.."]).to_file();
+
+   let router = dioxus::server::router(App)
+       // ...the layers...
+       .merge(apple.router())
+       .merge(android.router())
+       .merge(crate::health::health_router(Arc::clone(&db)));
    ```
+
+   A server that is not axum serves each file's `body` at its `path`, as its
+   `content_type`.
 
 3. **Receive the URL.** Enable the `deep-links` feature, call
    `DeepLinks::new().prepare()` in `main` before launch, and loop on
-   `plugins.deep_links.next_link().await` somewhere that can navigate. The
+   `DeepLinks::new().next_link().await` somewhere that can navigate. The
    crate README covers the cold-start and Android launch-mode details.
 
 ---
