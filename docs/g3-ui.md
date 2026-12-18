@@ -85,7 +85,7 @@ rsx! {
 
 | Component | Key props | Notes |
 | --- | --- | --- |
-| `Button` | `fill: ButtonFill::{Solid, Outline, Clear}`, `color: Color::{Accent, Neutral, Success, Warning, Danger}`, `size: ButtonSize`, `expand: ButtonExpand::{Block, Full}`, `loading`, `disabled`, `start`, `end`, `aria_label`, `onclick` | `loading: saving()` while a request runs. Icon-only buttons need `aria_label`. A destructive action is `fill: Outline, color: Danger`. |
+| `Button` | `fill: ButtonFill::{Solid, Outline, Clear}`, `color: Color::{Accent, Neutral, Success, Warning, Danger}`, `size: ControlSize`, `expand: ButtonExpand::{Block, Full}`, `loading`, `disabled`, `start`, `end`, `aria_label`, `onclick` | `loading: saving()` while a request runs. Icon-only buttons need `aria_label`. A destructive action is `fill: Outline, color: Danger`. |
 | `Input` | `label`, `value: Signal<String>`, `input_type: InputType`, `placeholder`, `helper`, `error`, `maxlength`, `debounce_ms`, `onchange` | One field with its label, helper and error. The label is the accessible name, so Playwright finds it with `getByLabel`. |
 | `TextArea` | `label`, `value`, `rows`, `maxlength`, `helper`, `error` | Longer text (a note's body). |
 | `Searchbar` | `value`, `placeholder`, `debounce_ms`, `onchange`, `on_submit`, `end` | Search boxes; `onchange` fires after the debounce. |

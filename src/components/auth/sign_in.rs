@@ -2,7 +2,7 @@ use crate::{app::Route, auth::sign_in_guest, components::shared::error_message, 
 use dioxus::prelude::*;
 use g3_route_transitions::animated_navigate;
 use g3_ui::{
-    Button, ButtonExpand, ButtonSize, Card, Content, ContentWidth, Header, Stack, Text, TextTone,
+    Button, ButtonExpand, Card, Content, ContentWidth, ControlSize, Header, Stack, Text, TextTone,
     use_toast,
 };
 
@@ -52,7 +52,7 @@ pub fn SignIn() -> Element {
                 }
 
                 Button {
-                    size: ButtonSize::Lg,
+                    size: ControlSize::Lg,
                     expand: ButtonExpand::Block,
                     loading: signing_in(),
                     onclick: continue_as_guest,
