@@ -1,9 +1,6 @@
 use crate::{
     app::Route,
-    components::{
-        BackButton,
-        shared::{LoadFailed, error_message},
-    },
+    components::shared::error_message,
     data_change::DataChange,
     db::{BODY_MAX, TITLE_MAX, create_note, get_note, update_note, validate_note},
     state::AppState,
@@ -13,7 +10,8 @@ use dioxus_icons::lucide::FileX;
 use g3_cache::use_cached;
 use g3_route_transitions::animated_back_or_navigate;
 use g3_ui::{
-    Button, Content, ContentWidth, EmptyState, Header, Input, Spinner, Stack, TextArea, use_toast,
+    BackButton, Button, Content, ContentWidth, EmptyState, Header, Input, LoadFailed, Spinner,
+    Stack, TextArea, use_toast,
 };
 
 /// New-note sheet. `layer = sheet` on the route makes it rise from the
@@ -37,7 +35,14 @@ pub fn EditNote(id: ReadSignal<String>) -> Element {
     let note = use_cached(get_note, (id(),));
 
     let header = rsx! {
-        Header { title: "Edit note", start: rsx! { BackButton {} } }
+        Header {
+            title: "Edit note",
+            // Editing a note belongs to that note: with no history to pop
+            // (a link opened directly, a reload), Back lands on it, not the list.
+            start: rsx! {
+                BackButton { default_to: Route::NoteDetail { id: id() } }
+            },
+        }
     };
 
     match &*note.read() {
@@ -88,6 +93,12 @@ fn NoteForm(id: Option<String>, title: String, body: String) -> Element {
     let body = use_signal(|| body);
     let mut saving = use_signal(|| false);
     let is_edit = id.is_some();
+    // Where Back goes with no history to pop (a link opened directly, a
+    // reload): the note being edited, or the list a new note joins.
+    let back_to = match &id {
+        Some(id) => Route::NoteDetail { id: id.clone() },
+        None => Route::Notes { filter: None },
+    };
 
     let save = move |_| {
         // The same `validate_note` the server runs. Checking here as well is
@@ -139,7 +150,9 @@ fn NoteForm(id: Option<String>, title: String, body: String) -> Element {
     rsx! {
         Header {
             title: if is_edit { "Edit note" } else { "New note" },
-            start: rsx! { BackButton {} },
+            start: rsx! {
+                BackButton { default_to: back_to }
+            },
             end: rsx! {
                 Button { loading: saving(), onclick: save, "Save" }
             },

@@ -1,9 +1,6 @@
 use crate::{
     app::Route,
-    components::{
-        BackButton,
-        shared::{LoadFailed, confirm_destructive, error_message},
-    },
+    components::shared::error_message,
     data_change::DataChange,
     db::{Note, delete_note, get_note, list_notes, relative_time, set_note_pinned},
     state::AppState,
@@ -11,10 +8,9 @@ use crate::{
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{FileX, Pencil, Pin, PinOff};
 use g3_cache::{update_all_cached, update_cached, use_cached};
-use g3_route_transitions::animated_navigate;
 use g3_ui::{
-    Button, ButtonExpand, ButtonFill, Card, Color, Content, ContentWidth, EmptyState, Header,
-    Spinner, Text, TextTone, use_alert, use_toast,
+    BackButton, Button, ButtonExpand, ButtonFill, Card, Color, Content, ContentWidth, EmptyState,
+    Header, LoadFailed, Spinner, Text, TextTone, use_alert, use_toast,
 };
 
 /// A pushed page. It renders inside `AppShell`, so the rail stays put, but
@@ -69,13 +65,9 @@ pub fn NoteDetail(id: ReadSignal<String>) -> Element {
     };
 
     let delete = move |_| async move {
-        if !confirm_destructive(
-            alerts,
-            "Delete this note?",
-            "This cannot be undone.",
-            "Delete",
-        )
-        .await
+        if !alerts
+            .confirm_destructive("Delete this note?", "This cannot be undone.", "Delete")
+            .await
         {
             return;
         }
@@ -100,7 +92,9 @@ pub fn NoteDetail(id: ReadSignal<String>) -> Element {
     let header = rsx! {
         Header {
             title: "Note",
-            start: rsx! { BackButton {} },
+            start: rsx! {
+                BackButton { default_to: Route::Notes { filter: None } }
+            },
             end: rsx! {
                 Button {
                     fill: ButtonFill::Clear,
@@ -116,7 +110,7 @@ pub fn NoteDetail(id: ReadSignal<String>) -> Element {
                 Button {
                     fill: ButtonFill::Clear,
                     aria_label: "Edit",
-                    onclick: move |_| animated_navigate(Route::EditNote { id: id() }),
+                    to: Route::EditNote { id: id() },
                     Pencil { size: 20 }
                 }
             },

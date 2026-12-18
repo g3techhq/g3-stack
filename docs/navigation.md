@@ -43,7 +43,8 @@ routes change instantly.
    (`AppWrapper` is the overlay, `TabLayout` the base, the rail persistent);
    `AppShell` adds a `RouteTransitionPageRegion` around each page.
 3. **Animated navigation** captures the old page before the route changes:
-   `animated_navigate(route)` and `animated_back_or_navigate(fallback)`.
+   g3-ui's `to:` links and `BackButton`, or `animated_navigate(route)` and
+   `animated_back_or_navigate(fallback)` from code.
    `navigator().push(..)` and `go_back()` change the route first, so they skip
    the animation.
 
@@ -90,22 +91,21 @@ the way it came.
 ## Navigating
 
 ```rust
+// A g3-ui Button, Item, NavItem, Card or FabButton: a real link that animates.
+Button { to: Route::NewNote {}, "New note" }
+
+// From code that does more than navigate, spawn it.
 use g3_route_transitions::animated_navigate;
-
-// An event handler may return the future; Dioxus spawns it.
-onclick: move |_| animated_navigate(Route::NewNote {}),
-
-// Elsewhere, spawn it.
 spawn(animated_navigate(Route::NoteDetail { id }));
 ```
 
+- **`to:`** on a g3-ui component navigates with `animated_navigate` and still
+  renders an `<a href>`, so a middle click or a modified click opens a tab.
 - **`animated_navigate(route)`** applies the rules. It does nothing if `route`
   is already current.
-- **Back is `BackButton {}`** (`src/components/shell/back_button.rs`) in the
-  `Header`'s `start` slot. It calls `animated_back_or_navigate` with a
-  fallback per route, used only when there is no history to pop (a link
-  opened directly, a reload). Extend its `match` when you add a pushed page
-  or a sheet.
+- **Back is `BackButton { default_to: Route::.. }`** in the `Header`'s `start`
+  slot. It goes back as `animated_back_or_navigate` does, to `default_to`
+  only when there is no history to pop (a link opened directly, a reload).
 - **`navigator().replace` is still right** when the current entry must not be
   returnable to: after deleting the thing the page shows, or the account.
 - All of these must run beneath `Router::<Route>`.
@@ -205,4 +205,4 @@ included. Match on the `Route` you already have.
 
 g3-ui's mode (which look) and g3-route-transitions' `Platform` (which motion)
 are separate globals that must agree. Change the appearance through
-`AppState::set_appearance` or `state::apply_mode`, which set both.
+`AppState::set_appearance`; the `g3_ui::set_mode` it calls sets both.

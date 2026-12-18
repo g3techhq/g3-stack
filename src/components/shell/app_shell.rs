@@ -56,7 +56,7 @@ pub fn AppShell() -> Element {
             Button {
                 fill: ButtonFill::Clear,
                 aria_label: "New note",
-                onclick: move |_| animated_navigate(Route::NewNote {}),
+                to: Route::NewNote {},
                 Plus { size: 22 }
             }
         }
@@ -78,7 +78,7 @@ pub fn AppShell() -> Element {
                     Outlet::<Route> {}
                 }
             }
-            ShellNav { route, compact: AdaptiveNavCompact::Bar }
+            ShellNav { compact: AdaptiveNavCompact::Bar }
         }
     }
 }
@@ -92,29 +92,10 @@ pub fn AppShell() -> Element {
 /// which then fades out to the bare page background while the sheet rises.
 #[component]
 pub fn SheetShell() -> Element {
-    let route: Route = use_route();
-
     rsx! {
         TabLayout { route_transition_base: false,
             Outlet::<Route> {}
-            ShellNav { route, compact: AdaptiveNavCompact::Hidden }
-        }
-    }
-}
-
-/// One of the navigation's destinations.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum NavTab {
-    Notes,
-    Settings,
-}
-
-impl NavTab {
-    /// The tab a route belongs to. A note, and its sheets, belong to Notes.
-    fn of(route: &Route) -> Self {
-        match route {
-            Route::Settings {} => Self::Settings,
-            _ => Self::Notes,
+            ShellNav { compact: AdaptiveNavCompact::Hidden }
         }
     }
 }
@@ -122,20 +103,16 @@ impl NavTab {
 /// The app's navigation, shared by [`AppShell`] and [`SheetShell`] so the
 /// rail is the same element on both sides of a sheet transition.
 ///
-/// `route` is a `ReadSignal` because the memo below reads it: the memo then
-/// reruns when the route changes, and the nav re-renders only when the lit
-/// tab does.
+/// Each item is current on its route and on the pages beneath it, so Notes
+/// stays lit on a note and on its sheets.
 #[component]
-fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
-    let lit = use_memo(move || NavTab::of(&route.read()));
-
+fn ShellNav(compact: AdaptiveNavCompact) -> Element {
     rsx! {
         AdaptiveNav { compact,
             NavItem {
                 label: "Notes",
-                selected: lit() == NavTab::Notes,
                 icon: rsx! { NotebookPen { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Notes { filter: None }),
+                to: Route::Notes { filter: None },
             }
             NavItem {
                 label: "Settings",
@@ -143,9 +120,8 @@ fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
                 // move to the foot of the rail, where a settings entry sits in
                 // a native sidebar.
                 group: NavItemGroup::Secondary,
-                selected: lit() == NavTab::Settings,
                 icon: rsx! { SettingsIcon { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Settings {}),
+                to: Route::Settings {},
             }
         }
     }

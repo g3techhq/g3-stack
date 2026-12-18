@@ -1,10 +1,7 @@
 use crate::{
     app::Route,
     auth::{delete_account, sign_out},
-    components::{
-        AppUpdates,
-        shared::{confirm_destructive, error_message},
-    },
+    components::{AppUpdates, shared::error_message},
     db::{AppearanceMode, ColorScheme},
     state::AppState,
 };
@@ -105,13 +102,13 @@ fn Account() -> Element {
     let alerts = use_alert();
 
     let sign_out_clicked = move |_| async move {
-        if !confirm_destructive(
-            alerts,
-            "Sign out?",
-            "This guest account and its notes will not be recoverable.",
-            "Sign out",
-        )
-        .await
+        if !alerts
+            .confirm_destructive(
+                "Sign out?",
+                "This guest account and its notes will not be recoverable.",
+                "Sign out",
+            )
+            .await
         {
             return;
         }
@@ -129,13 +126,13 @@ fn Account() -> Element {
     };
 
     let delete_clicked = move |_| async move {
-        if !confirm_destructive(
-            alerts,
-            "Delete your account?",
-            "Your account and every note in it are removed for good. This cannot be undone.",
-            "Delete account",
-        )
-        .await
+        if !alerts
+            .confirm_destructive(
+                "Delete your account?",
+                "Your account and every note in it are removed for good. This cannot be undone.",
+                "Delete account",
+            )
+            .await
         {
             return;
         }

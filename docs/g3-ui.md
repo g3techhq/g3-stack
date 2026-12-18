@@ -32,9 +32,10 @@ the iOS and Material looks, dark mode, the desktop layout and ARIA.
   (`use g3_ui::{Button, Card}`); rename on import (`List as G3List`) if one
   clashes with a type of your own.
 - Slots are `start` / `end` everywhere (buttons, items, cards, the header).
-- `to: Route` on `Button`, `Card`, `Item` and `NavItem` makes it a link. In
-  this template, navigate with `onclick` and `animated_navigate` instead, so
-  the transition runs (see [navigation.md](navigation.md)).
+- `to: Route` on `Button`, `Card`, `Item`, `NavItem` and `FabButton` makes it
+  a link that navigates with the route's transition (see
+  [navigation.md](navigation.md)). Prefer it to an `onclick` that only calls
+  `animated_navigate`.
 
 ---
 
@@ -44,13 +45,13 @@ the iOS and Material looks, dark mode, the desktop layout and ARIA.
 | --- | --- | --- |
 | `AppWrapper` | `theme`, `mode`, `text_selection` | Once, in `ThemedShell` (`src/app.rs`). Theme as CSS variables, the stylesheet, the host for toasts and alerts, and the transition overlay region. |
 | `TabLayout` | `route_transition_base: bool` | The frame. `AppShell` and `SheetShell` (`components/shell/app_shell.rs`) are already assembled; screens never render one. |
-| `AdaptiveNav` / `NavItem` | `compact: AdaptiveNavCompact`; `label`, `icon`, `selected`, `group`, `onclick` | Bottom tabs on a phone, a rail from 48rem. `NavItemGroup::Secondary` sits at the foot of the rail. Lives in `ShellNav`. |
-| `Header` | `title`, `start`, `end`, `toolbar`, `title_content`, `title_end` | A tab's header comes from `AppShell`; a pushed page or sheet renders its own, with `start: rsx! { BackButton {} }`. `toolbar` holds a `SegmentGroup` (under the title on a phone, inline from 64rem). |
+| `AdaptiveNav` / `NavItem` | `compact: AdaptiveNavCompact`; `label`, `icon`, `to`, `exact`, `selected`, `group` | Bottom tabs on a phone, a rail from 48rem. With `to`, an item is current on its route and the pages beneath it (`exact: true` for the route alone, `selected` to decide yourself). `NavItemGroup::Secondary` sits at the foot of the rail. Lives in `ShellNav`. |
+| `Header` | `title`, `start`, `end`, `toolbar`, `title_content`, `title_end` | A tab's header comes from `AppShell`; a pushed page or sheet renders its own, with `start: rsx! { BackButton { default_to: Route::.. } }`. `toolbar` holds a `SegmentGroup` (under the title on a phone, inline from 64rem). |
 | `Content` | `width: ContentWidth::{Full, Readable, Wide}`, `padding`, `on_refresh` + `refreshing`, `fab` | The scroll container. `Readable` for forms and text, `Wide` for grids. Wraps its children in suspense and error boundaries. |
 
 ```rust
 rsx! {
-    Header { title: "Note", start: rsx! { BackButton {} } }
+    Header { title: "Note", start: rsx! { BackButton { default_to: Route::Notes { filter: None } } } }
     Content { width: ContentWidth::Readable,
         Stack { /* the screen */ }
     }
@@ -74,7 +75,7 @@ rsx! {
 | `List` | `variant: ListVariant::{EdgeToEdge, Raised, Flat, Filled}`, `lines: ListLines::{Full, Inset, None}` | A group of `Item`s. Raised + inset lines is the settings look. |
 | `Item` | `label`, `description`, `overline`, `metadata`, `start`, `end`, `onclick`, `detail: ItemDetail::{Auto, Show, Hide}`, `selected`, `checked` | A row. `ItemDetail::Show` draws the chevron for a row that opens something; `Hide` for a row that acts in place (Sign out). |
 | `SwipeItem` / `SwipeAction` | `start_actions`, `end_actions`, `start_behavior`, `on_activate`; `color`, `aria_label`, `onclick` | Swipe a row to reveal actions (pin a note). |
-| `EmptyState` | `title` (required), `icon`, `action`, `color` | Nothing to show yet, and failures (`LoadFailed` in `components/shared/resource_states.rs`). |
+| `EmptyState` | `title` (required), `icon`, `action`, `color` | Nothing to show yet. For data that could not load, `LoadFailed` (`on_retry`, `title`, `message`). |
 | `Avatar` | `name` (required), `src`, `size` | People rows. Initials come from `name`. |
 | `Badge`, `Chip` | `color`; `selected`, `onclick` | Counts and statuses; filter and tag chips. |
 | `Shelf` | `title`, `end`, `snap` | A horizontal scroller of cards. |
@@ -97,7 +98,7 @@ rsx! {
 | Component | Key props | Notes |
 | --- | --- | --- |
 | `use_toast()` | `.success(msg)`, `.error(msg)`, `.show(msg)` | Feedback after an action. `AppWrapper` hosts them; never mount a `Toast` yourself. |
-| `use_alert()` | `.confirm(title, message).await`, `.show(AlertOptions)`, `.prompt(..)` | A question from a handler. `confirm_destructive` in `components/shared/` asks with a danger-colored button. |
+| `use_alert()` | `.confirm(title, message).await`, `.confirm_destructive(title, message, label).await`, `.show(AlertOptions)`, `.prompt(..)` | A question from a handler. `confirm_destructive` draws the confirm button in the danger color. |
 | `use_action_sheet()` | `.show(ActionSheetOptions).await` | A short list of choices. |
 | `BottomSheet` | `open: Signal<bool>` (required), `title`, `detents`, `on_dismiss`, `backdrop` | Pickers and short flows that are not their own route. A floating panel from 48rem. |
 | `Modal` | `open`, `title`, `actions`, `size` | A focused dialog. |
@@ -131,7 +132,7 @@ these rather than a literal:
 | `border` | `--g3-color-border` | Hairlines and separators |
 | `success` / `warning` / `danger` | `--g3-color-success` / `-warning` / `-danger` | Status |
 | `shadow` | `--g3-color-shadow` | Elevation |
-| `color_scheme` | `color-scheme` | `"light"`, `"dark"` or `"light dark"` |
+| `color_scheme` | `color-scheme` | `g3_ui::ColorScheme::{Light, Dark, Auto}` |
 
 `Theme::default_light()` and `Theme::default_dark()` are the presets.
 `.with_accent("#16a34a")` swaps the accent; struct-update syntax
@@ -141,9 +142,9 @@ else. See [styling.md](styling.md).
 ## Modes
 
 `ComponentMode::Ios` or `ComponentMode::Md`. The template drives it from the
-user's saved preference through `AppState::set_appearance`, which also
-switches g3-route-transitions' motion so the two never disagree. Never call
-`g3_ui::set_mode` on its own.
+user's saved preference through `AppState::set_appearance`, whose
+`g3_ui::set_mode` also switches g3-route-transitions' motion so the two never
+disagree. Never call `g3_ui::set_mode` on its own: `AppState` would not follow.
 
 ## Upgrading g3-ui
 
@@ -167,3 +168,8 @@ with `theme.read().field`, change with `theme.write().field = ..`);
 `Grid`'s `wide_columns` / `wide_gap` are `medium_columns` / `medium_gap`.
 A `Strings` built as a full struct literal needs the new date and rating
 fields, so prefer `..Strings::default()`.
+
+0.8 → 0.9: `to:` and `BackButton` animate on their own, `set_mode` also sets
+the transition platform, and `Alerts::confirm_destructive` and `LoadFailed`
+replace the template's old helpers. The crate README's "Upgrading" table has
+the full list.

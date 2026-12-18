@@ -52,17 +52,17 @@ worked example to copy is notes: `database/schema/note.surql`, `src/db/note.rs`,
 - Per-screen state (filters, tabs) as route fields, with `history = replace`.
 - `forward_to` on pages that open another pushed page.
 - Add assertions to `transition_tests` if the motion is not obvious.
-- Add a fallback for it in `src/components/shell/back_button.rs`.
 
 ## 5. Screen — `src/components/<feature>/`
 
-- Pushed pages and sheets render `Header { title, start: rsx! { BackButton {} } }`
+- Pushed pages and sheets render
+  `Header { title, start: rsx! { BackButton { default_to: Route::.. } } }`
   then `Content { .. }`. Tabs render inside `AppShell` and add their title to
   its `match`.
 - All hooks first, before any early return. Reads are
   `use_cached(server_fn, (args,))`; route and component props read inside a
   hook are `ReadSignal<T>`. No `use_reactive!`, no signal writes in the body.
-- Render four states: `Spinner`; `LoadFailed`; an `EmptyState` saying what
+- Render four states: `Spinner`; g3-ui's `LoadFailed`; an `EmptyState` saying what
   will appear; the content (usually `List`/`Item`), borrowed from the read
   guard, rows capturing an index (`peek_row`) rather than cloning ids.
 - A form's draft lives in its own component, seeded from props (`NoteForm`).
@@ -70,7 +70,9 @@ worked example to copy is notes: `database/schema/note.surql`, `src/db/note.rs`,
   `app_state.changed(DataChange::..)`, with `use_toast()` for feedback and
   `error_message` for server errors. For instant feedback, `update_cached`
   first. Mutations take the target state, not a toggle.
-- Navigate with `animated_navigate`; back is `BackButton`.
+- Navigate with `to: Route::..` on a g3-ui `Button`, `Item`, `NavItem` or
+  `Card`; `animated_navigate` only from a handler that does more. Back is
+  `BackButton { default_to }`.
 - g3-ui components only. No new CSS classes; copy is `Text { tone }`;
   Tailwind only for layout.
 - Register with `mod`/`pub use` in the feature's `mod.rs` and in

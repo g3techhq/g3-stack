@@ -63,7 +63,7 @@ impl AppState {
     /// `AppStateProvider`, and by `SignIn` with the account it just created.
     pub fn apply_user(&mut self, user: User) {
         let mode = first_render_mode(user.appearance_mode);
-        apply_mode(mode);
+        g3_ui::set_mode(mode);
         self.appearance.set(user.appearance_mode);
         self.mode.set(mode);
         self.color_scheme.set(user.color_scheme);
@@ -79,7 +79,7 @@ impl AppState {
     pub fn set_appearance(&mut self, appearance: AppearanceMode, scheme: ColorScheme) {
         // Past hydration, so `Auto` can look at the device directly.
         let mode = resolve_mode(appearance);
-        apply_mode(mode);
+        g3_ui::set_mode(mode);
         self.appearance.set(appearance);
         self.mode.set(mode);
         self.color_scheme.set(scheme);
@@ -114,21 +114,6 @@ pub fn first_render_mode(appearance: AppearanceMode) -> ComponentMode {
     }
 }
 
-/// Sets the platform in both libraries at once.
-///
-/// g3-ui's `mode` and g3-route-transitions' `Platform` are separate
-/// thread-local globals that a component reads while rendering, and they
-/// answer different questions ("which aesthetic do I draw?" and "which motion
-/// language do I animate with?"). They have to be set together, or a screen
-/// drawn in Material style animates with iOS motion.
-pub fn apply_mode(mode: ComponentMode) {
-    g3_ui::set_mode(mode);
-    g3_route_transitions::set_platform(match mode {
-        ComponentMode::Ios => g3_route_transitions::Platform::Ios,
-        ComponentMode::Md => g3_route_transitions::Platform::Material,
-    });
-}
-
 /// Provides `AppState` and loads the signed-in user into it.
 ///
 /// Mounted above the `Router` so the state outlives navigation.
@@ -140,7 +125,7 @@ pub fn AppStateProvider(children: Element) -> Element {
     // subscribing to it here would make that write re-render this very
     // component: a loop that burns frames on the client and, during SSR —
     // which renders until nothing is dirty — never returns a response at all.
-    apply_mode(*app_state.mode.peek());
+    g3_ui::set_mode(*app_state.mode.peek());
 
     // `Auto` rendered as Material to match the server (see
     // `first_render_mode`); now switch to the device's own style. Reads only
@@ -149,7 +134,7 @@ pub fn AppStateProvider(children: Element) -> Element {
     use_effect(move || {
         if (app_state.appearance)() == AppearanceMode::Auto {
             let mode = resolve_mode(AppearanceMode::Auto);
-            apply_mode(mode);
+            g3_ui::set_mode(mode);
             app_state.mode.set(mode);
         }
     });

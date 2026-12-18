@@ -201,8 +201,8 @@ fn the_tag_list_pushes_over_settings() {
 }
 ```
 
-Give it a fallback in the `match` in `src/components/shell/back_button.rs`,
-for when the page is opened directly with nothing behind it.
+Its `BackButton` takes a `default_to`, for when the page is opened directly
+with nothing behind it.
 
 ## 6. The screen
 
@@ -211,13 +211,16 @@ custom CSS. The component catalog is [g3-ui.md](g3-ui.md).
 
 ```rust
 use crate::{
-    components::{BackButton, shared::LoadFailed},
+    app::Route,
     db::{list_tags, record_key},
 };
 use dioxus::prelude::*;
 use dioxus_icons::lucide::Tag as TagIcon;
 use g3_cache::use_cached;
-use g3_ui::{Content, ContentWidth, EmptyState, Header, Item, List, ListVariant, Spinner};
+use g3_ui::{
+    BackButton, Content, ContentWidth, EmptyState, Header, Item, List, ListVariant, LoadFailed,
+    Spinner,
+};
 
 /// A pushed page: it renders inside `AppShell` but supplies its own header.
 #[component]
@@ -227,7 +230,12 @@ pub fn Tags() -> Element {
     let tags = use_cached(list_tags, ());
 
     let header = rsx! {
-        Header { title: "Tags", start: rsx! { BackButton {} } }
+        Header {
+            title: "Tags",
+            start: rsx! {
+                BackButton { default_to: Route::Settings {} }
+            },
+        }
     };
 
     // Borrow from the read guard; no clone of the list per render.
@@ -270,7 +278,9 @@ The patterns that keep screens out of trouble (the full guide is
   `use_cached(get_tag, (id(),))`. No `use_reactive!`.
 - **Never hold a signal borrow across `.await`.** Read into a local first.
   `clippy.toml` lints for it.
-- **Navigate with `animated_navigate`**, and go back with `BackButton`.
+- **Navigate with `to: Route::..`** on a `Button`, `Item`, `NavItem` or
+  `Card` (it animates), or `animated_navigate` from a handler that does more;
+  go back with `BackButton { default_to }`.
 - **After a mutation**, `app_state.changed(DataChange::Tags)`, then
   `use_toast()` for feedback. For instant feedback, `update_cached` first,
   as the notes list does when pinning.
@@ -280,7 +290,7 @@ The patterns that keep screens out of trouble (the full guide is
 Wire it up: `mod tag_list; pub use tag_list::*;` in
 `src/components/tags/mod.rs`, `mod tags; pub use tags::*;` in
 `src/components/mod.rs`, and import `Tags` in `src/app.rs`. Link to it from
-Settings with an `Item { label: "Tags", detail: ItemDetail::Show, onclick: move |_| animated_navigate(Route::Tags {}) }`.
+Settings with an `Item { label: "Tags", detail: ItemDetail::Show, to: Route::Tags {} }`.
 
 ## 7. Check it
 
@@ -306,7 +316,7 @@ When you start on your own domain:
    `database/schema/note.surql`, and their `mod` lines.
 2. Remove the `Notes`, `NoteDetail`, `NewNote`, and `EditNote` routes and their
    transition tests, and point the tab bar in `AppShell`, the splash, sign-in,
-   and `BackButton` fallbacks at your first screen. The compiler lists every
+   and `BackButton` `default_to`s at your first screen. The compiler lists every
    place.
 3. Remove `DELETE note ..` from `DELETE_ACCOUNT_QUERY`, and `DataChange::Notes`
    from `src/data_change.rs`.

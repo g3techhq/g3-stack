@@ -1,6 +1,6 @@
 use crate::{
     app::{NotesFilter, Route},
-    components::shared::{LoadFailed, error_message, peek_row},
+    components::shared::{error_message, peek_row},
     data_change::DataChange,
     db::{Note, list_notes, record_key, relative_time, set_note_pinned},
     state::AppState,
@@ -11,7 +11,7 @@ use g3_cache::{update_cached, use_cached};
 use g3_route_transitions::animated_navigate;
 use g3_ui::{
     Button, ButtonFill, Color, EmptyState, Item, ItemDetail, List, ListLines, ListVariant,
-    Refresher, SegmentButton, SegmentGroup, Spinner, SwipeAction, SwipeItem, use_toast,
+    LoadFailed, Refresher, SegmentButton, SegmentGroup, Spinner, SwipeAction, SwipeItem, use_toast,
 };
 
 /// The All/Pinned segmented control in the shell's header.
@@ -131,7 +131,7 @@ pub fn Notes(filter: ReadSignal<Option<NotesFilter>>) -> Element {
                 action: rsx! {
                     Button {
                         fill: ButtonFill::Outline,
-                        onclick: move |_| animated_navigate(Route::NewNote {}),
+                        to: Route::NewNote {},
                         "Write a note"
                     }
                 },

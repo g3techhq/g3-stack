@@ -13,10 +13,10 @@ your own domain.
 | Piece | Version | Reference |
 | --- | --- | --- |
 | Dioxus (fullstack, router) | 0.8.0-alpha.3, pinned `=`, from the [g3 fork](https://github.com/Gateway3B/dioxus) of `main` | [docs/dioxus/](docs/dioxus/README.md), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/) |
-| g3-ui (components, theme) | 0.8 | [docs/g3-ui.md](docs/g3-ui.md) |
+| g3-ui (components, theme) | 0.9 | [docs/g3-ui.md](docs/g3-ui.md) |
 | g3-route-transitions (navigation) | 0.7 | [docs/navigation.md](docs/navigation.md) |
 | g3-native-plugins (device APIs) | 0.7 | [docs/native-plugins.md](docs/native-plugins.md) |
-| g3-auth (session guard, `#[public]`, `RecordId`) | 0.4 | [docs/authentication.md](docs/authentication.md) |
+| g3-auth (session guard, `#[public]`, `RecordId`) | 0.5 | [docs/authentication.md](docs/authentication.md) |
 | g3-cache (client, server and CDN caches) | 0.3 | [docs/architecture.md](docs/architecture.md#data-and-the-caches) |
 | SurrealDB + SurrealKit | 4.0.1 / 1.0.0-rc.1 | [database/README.md](database/README.md) |
 | Tailwind (layout utilities only) | v4, run by `dx` | [docs/styling.md](docs/styling.md) |
@@ -92,7 +92,7 @@ If you could not do one of these, say which and why.
 - **Build screens from g3-ui components.** A page is `Header` + `Content`, a
   block is a `Card`, a row is an `Item` in a `List`, a vertical flow is a
   `Stack`, copy is `Text { variant, tone }`, an empty or failed state is an
-  `EmptyState` (see `LoadFailed` in `components/shared/resource_states.rs`).
+  `EmptyState` (g3-ui's `LoadFailed` for data that could not load).
   The catalog is [docs/g3-ui.md](docs/g3-ui.md). Check it before writing any
   `div`.
 - **Do not add CSS classes or rules** for things a component or prop already
@@ -185,12 +185,14 @@ animation code.** Full vocabulary: [docs/navigation.md](docs/navigation.md).
   so Back skips screens that forward immediately. `forward_to = ..` between
   two pushed pages, so the push runs the right way; never needed to reach a
   sheet.
-- **Navigate with `animated_navigate(route)`, go back with the app's
-  `BackButton`** (`components/shell/back_button.rs`), which calls
-  `animated_back_or_navigate`. Not `navigator.push`/`go_back`: those change
-  the route before the transition snapshot. `navigator.replace` only when the
-  current entry must not be returnable to (after a delete).
-- A new pushed page or sheet gets a fallback in `BackButton`'s `match`.
+- **Navigate with `to: Route::..`** on a g3-ui `Button`, `Item`, `NavItem`,
+  `Card` or `FabButton`: it animates and still renders a real link. Call
+  `animated_navigate(route)` only from a handler that does more than
+  navigate. **Go back with `BackButton { default_to: Route::.. }`**, the
+  fallback for when there is no history to pop. Not
+  `navigator.push`/`go_back`: those change the route before the transition
+  snapshot. `navigator.replace` only when the current entry must not be
+  returnable to (after a delete).
 - Add a test to `transition_tests` in `src/app.rs` for every route you add.
 - **Per-screen state (filters, tabs, search) goes in the URL** as a route
   field. `AppState` is only for what spans screens.
@@ -252,8 +254,8 @@ pub async fn create_note(title: String, body: String) -> Result<Note> { .. }
   `NativePluginDemos` in `src/components/settings.rs`.
 - Head elements (`document::Link` etc.) go inside `ThemedShell`, not beside a
   component that calls `use_server_future`.
-- Change appearance through `AppState::set_appearance` / `state::apply_mode`.
-  Never set g3-ui's mode or g3-route-transitions' platform alone.
+- Change appearance through `AppState::set_appearance`. `g3_ui::set_mode`
+  also sets g3-route-transitions' platform; never set the platform alone.
 
 ### Code style
 

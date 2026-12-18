@@ -249,7 +249,8 @@ Transitions are declared on the route enum and covered in
 g3-ui's `mode` (which look to draw) and g3-route-transitions' `Platform` (which
 motion to animate with) are separate thread-local globals that components read
 while rendering. They must agree, or a Material screen animates with iOS
-motion. `state::apply_mode` sets both; nothing should set one alone.
+motion. `g3_ui::set_mode` sets both; never call
+`g3_route_transitions::set_platform` on its own.
 
 ### Server rendering and hydration
 
