@@ -73,6 +73,9 @@ jobs:
       # `asset!()` resolves paths at compile time, and the Tailwind output is
       # generated rather than committed, so it has to exist before anything
       # type-checks. `dx` would build it for real; CI only needs the file.
+      - name: Materialise patched crates
+        run: sh scripts/patch-crates.sh
+
       - name: Create the generated stylesheet
         run: touch assets/tailwind.css
 
@@ -129,6 +132,9 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: ios
+
+      - name: Materialise patched crates
+        run: sh scripts/patch-crates.sh
 
       - name: Create the generated stylesheet
         run: touch assets/tailwind.css
@@ -207,6 +213,7 @@ jobs:
         working-directory: ${{ runner.temp }}/trail-notes
         run: |
           touch assets/tailwind.css
+          sh scripts/patch-crates.sh
           cargo check
           cargo check --no-default-features --features server
 
@@ -257,6 +264,9 @@ jobs:
       - uses: taiki-e/install-action@7b8d4719ee4aaa279bdf55df38dacb9ebfe12a6c # v2.87.6
         with:
           tool: cargo-deny@0.20.2
+
+      - name: Materialise patched crates
+        run: sh scripts/patch-crates.sh
 
       - name: Check licenses, advisories, bans and sources
         run: cargo deny check

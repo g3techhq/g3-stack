@@ -134,6 +134,8 @@ function main() {
     console.log(`Cargo.toml version ${version}`);
   }
 
+  // The patched dependency crates Cargo.toml points at (scripts/patch-crates.sh).
+  run("sh", ["scripts/patch-crates.sh"]);
   run(
     "dx",
     [

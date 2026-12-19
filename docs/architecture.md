@@ -297,6 +297,30 @@ step and the variables to check (`SURREALDB_HOST`, `SURREALDB_USER`, ...), and
 
 This limits the new request events; it does not prove existing direct stdout,
 stderr, panics, provider SDKs, host/proxy logs or remote retention are safe. Audit
-those paths and verify the actual collector/destination before rollout. No trace
-exporter or new remote destination is enabled by this module. Keep this file in
-step with the consuming apps when changing the shared telemetry contract.
+those paths and verify the actual collector/destination before rollout. Keep this
+file in step with the consuming apps when changing the shared telemetry contract.
+
+### Traces
+
+With `G3_OTLP_ENDPOINT` set (g3-platform's logging overlay points it at Alloy),
+each server call is one trace:
+
+- the page's `server call` span, with its platform (web, android, ios, windows,
+  macos) and app version, posted to `/api/g3/telemetry` by g3-telemetry's
+  `client` feature through the Dioxus fork's request hook (`src/main.rs`);
+- the request's span (`request_complete`), continuing the page's trace;
+- one span per query named with `.traced("module.function")`, the convention
+  being the file stem under `src/db/` and the enclosing function, plus a third
+  part when one function runs several queries;
+- SurrealDB's own spans for each query, nested under the named one. The SDK
+  does not send the trace context upstream yet (surrealdb/surrealdb#7746), so
+  `patches/` carries a small fix to the crates.io releases, applied by
+  `scripts/patch-crates.sh`; every just recipe, the Dockerfile and CI run it
+  before cargo. Drop the patches and the `[patch.crates-io]` entries once a
+  release sends it.
+
+Name every new query before awaiting it. A server fault's error text reaches
+the trace and log only masked by g3-telemetry (`fault_detail` in
+`src/api_errors.rs`): SurrealDB's index, table and field names stay, values and
+record ids do not. The client still gets only its code. Without the variable,
+nothing is exported.

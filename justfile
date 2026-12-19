@@ -15,17 +15,23 @@ setup:
 
 # --- Run ------------------------------------------------------------------
 
+# The patched dependency crates Cargo.toml points at (patches/, see
+# scripts/patch-crates.sh). Every recipe that runs cargo or dx depends on it;
+# it does nothing when they are current. Run it once before a bare `dx serve`.
+patch-crates:
+    sh scripts/patch-crates.sh
+
 # Web dev server on http://localhost:8080 (also runs the server build).
-dev:
+dev: patch-crates
     dx serve
 
 # Android emulator/device, as a sideloaded dev build: it has the in-app
 # updater (`sideload`). Never the build for Google Play; see docs/mobile.md.
-dev-android:
+dev-android: patch-crates
     dx serve --platform android --features sideload
 
 # iOS simulator (macOS only).
-dev-ios:
+dev-ios: patch-crates
     dx serve --platform ios
 
 # Start SurrealDB in the background.
@@ -59,37 +65,37 @@ publish-dev *args:
 
 # --- Quality --------------------------------------------------------------
 
-format:
+format: patch-crates
     cargo fmt --all
     npm run format:web
 
-format-check:
+format-check: patch-crates
     cargo fmt --all -- --check
     npm run format:web:check
 
 check: check-web check-server check-mobile check-sideload
 
-check-web:
+check-web: patch-crates
     cargo check
 
-check-server:
+check-server: patch-crates
     cargo check --no-default-features --features server
 
-check-mobile:
+check-mobile: patch-crates
     cargo check --no-default-features --features mobile
 
 # The sideloaded Android build, with the in-app updater.
-check-sideload:
+check-sideload: patch-crates
     cargo check --no-default-features --features mobile,sideload
 
-lint:
+lint: patch-crates
     cargo clippy --all-targets --no-deps
     cargo clippy --all-targets --no-default-features --features server --no-deps
     cargo clippy --no-default-features --features mobile --no-deps
     cargo clippy --no-default-features --features mobile,sideload --no-deps
     npm run lint:web
 
-lint-strict:
+lint-strict: patch-crates
     cargo clippy --all-targets --no-deps -- -D warnings
     cargo clippy --all-targets --no-default-features --features server --no-deps -- -D warnings
     cargo clippy --no-default-features --features mobile --no-deps -- -D warnings
@@ -97,10 +103,10 @@ lint-strict:
 
 # The iOS target, which nothing above compiles (macOS with Xcode only; CI runs
 # it on macos-26).
-lint-ios:
+lint-ios: patch-crates
     cargo clippy --target aarch64-apple-ios --no-default-features --features mobile --no-deps -- -D warnings
 
-test-rust:
+test-rust: patch-crates
     cargo test
     cargo test --no-default-features --features server
 
@@ -116,7 +122,7 @@ test-ui:
 spell:
     typos
 
-security:
+security: patch-crates
     cargo deny check
 
 # What the pre-push hook runs: fast, local-only.

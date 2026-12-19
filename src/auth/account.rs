@@ -5,6 +5,8 @@
 //! lets people create an account lets them delete it from inside the app.
 //! It is in the template so the requirement is met from the first build.
 
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 
 /// Every row that belongs to the account, then the account itself, in one
@@ -26,6 +28,7 @@ COMMIT TRANSACTION;
 pub async fn delete_account() -> Result<()> {
     db.query(DELETE_ACCOUNT_QUERY)
         .bind(("user", session_user.record_id()))
+        .traced("account.delete_account")
         .await?
         // `.await?` only reports a failure to run the request. A statement
         // that failed inside the transaction is in the response, and without

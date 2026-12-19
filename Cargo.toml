@@ -48,8 +48,9 @@ g3-auth = { version = "0.5", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"
-# Privacy-safe server logging: fixed-shape events only (see its README).
-g3-telemetry = { version = "0.1", optional = true }
+# Server: fixed-shape events and trace export. Page (web, hosted): one trace
+# per server call, reported to the server. Native builds use neither half.
+g3-telemetry = { version = "0.1.1", default-features = false }
 
 # --- Shared (client + server) --------------------------------------------
 # `surrealdb-types` carries the `SurrealValue` derive and the `Datetime` type
@@ -89,6 +90,7 @@ default = ["web"]
 web = [
     "dioxus/web",
     "g3-cache/web",
+    "g3-telemetry/client",
 ]
 
 mobile = [
@@ -118,6 +120,7 @@ sideload = [
 # it. dx adds `mobile` or `desktop` to the host itself.
 hosted-page = [
     "dioxus/hosted-page",
+    "g3-telemetry/client",
     "g3-native-plugins/hosted-page",
     "g3-auth/hosted",
     "g3-route-transitions/hosted",
@@ -129,7 +132,7 @@ hosted-host = [
 ]
 
 server = [
-    "dep:g3-telemetry",
+    "g3-telemetry/server",
     "dep:tracing",
     "dioxus/server",
     "g3-auth/server",
@@ -237,6 +240,12 @@ features = ["js"]
 # the git source named here. Keep `Cargo.lock` out of commits while it does:
 # it points at your local paths.
 [patch.crates-io]
+# Patched releases, materialised from patches/ by scripts/patch-crates.sh
+# (run it first in a fresh checkout). They send each request's trace context
+# so SurrealDB's spans join the app's traces; drop them once upstream does
+# (surrealdb/surrealdb#7746).
+surrealdb = { path = "target/vendor-patched/surrealdb-4.0.1" }
+surrealdb-engine-api = { path = "target/vendor-patched/surrealdb-engine-api-4.0.1" }
 # One line per crate of the Dioxus repository that something in this graph
 # asks crates.io for; the rest come from the fork's own workspace.
 dioxus = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }

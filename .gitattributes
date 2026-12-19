@@ -3,3 +3,8 @@
 *.cmd text eol=crlf
 Cargo.lock -diff linguist-generated
 package-lock.json -diff linguist-generated
+
+# Patch series for dependency crates (scripts/patch-crates.sh): byte-exact,
+# so no line-ending conversion, and their context lines keep the upstream
+# indentation.
+patches/** -text -whitespace

@@ -1,4 +1,6 @@
 use super::impl_id;
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 use g3_auth::RecordId;
 use serde::{Deserialize, Serialize};
@@ -191,6 +193,7 @@ pub async fn get_current_user() -> Result<Option<User>> {
     Ok(db
         .query("SELECT * FROM $user")
         .bind(("user", session_user.record_id()))
+        .traced("user.get_current_user")
         .await?
         .take::<Option<User>>(0)?)
 }
@@ -205,6 +208,7 @@ pub async fn update_appearance(mode: AppearanceMode, scheme: ColorScheme) -> Res
         .bind(("user", session_user.record_id()))
         .bind(("mode", mode))
         .bind(("scheme", scheme))
+        .traced("user.update_appearance")
         .await?
         .take::<Option<User>>(0)?
         .ok_or_else(|| dioxus::CapturedError::msg("Failed to save appearance settings."))

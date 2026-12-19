@@ -124,7 +124,10 @@ fn main() {
             // routes registered before it, so probes reaching the app this way
             // skip the session and auth layers entirely. A health check should
             // not allocate a session row or get redirected to sign-in.
-            .merge(crate::health::health_router(Arc::clone(&db)));
+            .merge(crate::health::health_router(Arc::clone(&db)))
+            // The page's server-call spans: also outside the session layers,
+            // since signed-out pages make calls too. No account is in them.
+            .merge(crate::telemetry::client_spans_router());
 
         Ok(router)
     });
@@ -140,6 +143,16 @@ fn main() {
     g3_auth::init();
 
     server_url::configure();
+    // One trace per server call, reported to this app's server. The page's
+    // platform: the hosted app's operating system, or web in a browser.
+    #[cfg(any(feature = "web", feature = "hosted-page"))]
+    {
+        g3_telemetry::client::init(
+            g3_telemetry::client::platform(dioxus::hosted::platform()),
+            env!("CARGO_PKG_VERSION"),
+        );
+        dioxus::fullstack::set_request_hook(g3_telemetry::client::request_hook);
+    }
     // Before launch too, so the update prompt finds the updater ready. Only
     // the sideloaded build has one.
     updater::configure();

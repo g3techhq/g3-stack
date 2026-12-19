@@ -1,4 +1,6 @@
 use crate::db::User;
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 
 /// A handle nobody has to choose.
@@ -42,6 +44,7 @@ pub async fn sign_in_guest() -> Result<User> {
             handle,
             ..CreateUser::default()
         })
+        .traced("guest.sign_in_guest")
         .await?
         .ok_or_else(|| dioxus::CapturedError::msg("Failed to create a guest account."))?;
 

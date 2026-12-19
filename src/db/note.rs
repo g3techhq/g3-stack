@@ -5,6 +5,8 @@
 //! Delete all three when you start on your own domain.
 
 use super::impl_id;
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 use g3_auth::RecordId;
 use serde::{Deserialize, Serialize};
@@ -78,6 +80,7 @@ pub async fn list_notes() -> Result<Vec<Note>> {
     Ok(db
         .query("SELECT * FROM note WHERE owner = $user ORDER BY pinned DESC, updated_at DESC")
         .bind(("user", session_user.record_id()))
+        .traced("note.list_notes")
         .await?
         .take::<Vec<Note>>(0)?)
 }
@@ -95,6 +98,7 @@ pub async fn get_note(id: String) -> Result<Option<Note>> {
         .query("SELECT * FROM $note WHERE owner = $user")
         .bind(("note", RecordId::new("note", id)))
         .bind(("user", session_user.record_id()))
+        .traced("note.get_note")
         .await?
         .take::<Option<Note>>(0)?)
 }
@@ -112,6 +116,7 @@ pub async fn create_note(title: String, body: String) -> Result<Note> {
             created_at: Datetime::default(),
             updated_at: Datetime::default(),
         })
+        .traced("note.create_note")
         .await?
         .ok_or_else(|| dioxus::CapturedError::msg("Failed to save the note."))
 }
@@ -128,6 +133,7 @@ pub async fn update_note(id: String, title: String, body: String) -> Result<Note
     .bind(("user", session_user.record_id()))
     .bind(("title", title))
     .bind(("body", body))
+    .traced("note.update_note")
     .await?
     .take::<Option<Note>>(0)?
     .ok_or_else(|| crate::api_errors::user_error("That note no longer exists."))
@@ -139,6 +145,7 @@ pub async fn set_note_pinned(id: String, pinned: bool) -> Result<Note> {
         .bind(("note", RecordId::new("note", id)))
         .bind(("user", session_user.record_id()))
         .bind(("pinned", pinned))
+        .traced("note.set_note_pinned")
         .await?
         .take::<Option<Note>>(0)?
         .ok_or_else(|| crate::api_errors::user_error("That note no longer exists."))
@@ -149,6 +156,7 @@ pub async fn delete_note(id: String) -> Result<()> {
     db.query("DELETE $note WHERE owner = $user")
         .bind(("note", RecordId::new("note", id)))
         .bind(("user", session_user.record_id()))
+        .traced("note.delete_note")
         .await?
         // A statement that failed is in the response, not the `?` above;
         // without this a failed delete reports success.

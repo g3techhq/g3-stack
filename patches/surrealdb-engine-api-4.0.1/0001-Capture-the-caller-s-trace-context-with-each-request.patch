@@ -1,0 +1,61 @@
+From 792d962a7e99e00f6c3e0ff108499337de75a3e8 Mon Sep 17 00:00:00 2001
+From: Matthew Weisfeld <22297103+Gateway3B@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 15:33:26 -0500
+Subject: [PATCH] Capture the caller's trace context with each request
+
+RequestData gains trace_context: the caller's W3C traceparent, read from
+a hook the application installs (set_trace_context) when the command is
+sent. That happens in the caller's task, while its span is current; the
+engine encodes the request later in its own task, where it no longer is.
+The hook keeps the SDK free of any tracing dependency.
+
+Upstream: surrealdb/surrealdb#7746.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/lib.rs | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/src/lib.rs b/src/lib.rs
+index 26e2e54..cab59f8 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -56,6 +56,28 @@ pub struct RequestData {
+ 	pub command: Command,
+ 	/// The session the command runs under.
+ 	pub session_id: Uuid,
++	/// The caller's W3C `traceparent`, captured when the command was sent, so
++	/// the server can continue the caller's trace. `None` unless a
++	/// [`set_trace_context`] hook is installed and returns one.
++	pub trace_context: Option<String>,
++}
++
++/// Returns the current W3C `traceparent` header value, if the caller is inside
++/// a trace. Installed once by the application (for example from its
++/// OpenTelemetry setup); the SDK stays free of any tracing dependency.
++pub type TraceContextFn = fn() -> Option<String>;
++
++static TRACE_CONTEXT: std::sync::OnceLock<TraceContextFn> = std::sync::OnceLock::new();
++
++/// Installs the hook that supplies each request's trace context. Only the
++/// first call takes effect.
++pub fn set_trace_context(hook: TraceContextFn) {
++	let _ = TRACE_CONTEXT.set(hook);
++}
++
++/// The trace context for a request being sent now, from the installed hook.
++pub fn current_trace_context() -> Option<String> {
++	TRACE_CONTEXT.get().and_then(|hook| hook())
+ }
+ 
+ /// A request paired with the channel its response must be sent on.
+@@ -685,6 +707,9 @@ impl RouteChannelEngine {
+ 			request: RequestData {
+ 				command,
+ 				session_id: session,
++				// Read here, in the caller's task: the engine encodes the
++				// request later, in its own task, outside the caller's span.
++				trace_context: current_trace_context(),
+ 			},
+ 			response,
+ 		};

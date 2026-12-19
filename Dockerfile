@@ -30,6 +30,9 @@ WORKDIR /app
 
 FROM chef AS planner
 COPY . .
+# The patched crates Cargo.toml points at (scripts/patch-crates.sh); target/
+# is not in the build context, so each stage that reads them makes them.
+RUN sh scripts/patch-crates.sh
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
@@ -45,6 +48,8 @@ RUN cargo chef cook --profile server-release --target "$(rustc -vV | sed -n 's/^
       --no-default-features --features server \
       --recipe-path recipe.json --locked
 COPY . .
+# Replaces the cook's empty stand-ins for the patched crates with the real ones.
+RUN sh scripts/patch-crates.sh
 
 # No SERVER_URL here. The web client calls the origin that served it, so one
 # image works behind any hostname. Only mobile builds compile a URL in — see

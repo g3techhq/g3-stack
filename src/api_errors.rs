@@ -65,8 +65,25 @@ pub async fn suppress_server_errors(request: Request, next: Next) -> Response {
     let mut response = Response::from_parts(parts, Body::from(body));
     if refused {
         crate::telemetry::Outcome::Refused.mark(&mut response);
+    } else if let Some(raw) = fault_text(bytes.as_deref()) {
+        // The client gets nothing; the trace and log get the error masked
+        // (SurrealDB's index, field and table stay, its values and ids do not).
+        crate::telemetry::fault_detail(&mut response, &raw);
     }
     response
+}
+
+/// The fault's own message: the `message` of a JSON error body, or a plain
+/// text body. Only ever passed on masked.
+#[cfg(feature = "server")]
+fn fault_text(bytes: Option<&[u8]>) -> Option<String> {
+    let bytes = bytes?;
+    let text = match serde_json::from_slice::<serde_json::Value>(bytes) {
+        Ok(payload) => payload.get("message")?.as_str()?.to_owned(),
+        Err(_) => String::from_utf8_lossy(bytes).into_owned(),
+    };
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
 }
 
 #[cfg(feature = "server")]
