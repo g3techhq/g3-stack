@@ -249,9 +249,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+      # cargo-deny runs on the runner, not in cargo-deny-action's container:
+      # that image ships Rust 1.85, not the 1.95 rust-toolchain.toml pins, and
+      # checks with --all-features, which overrides deny.toml's [graph].
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+
+      - uses: taiki-e/install-action@7b8d4719ee4aaa279bdf55df38dacb9ebfe12a6c # v2.87.6
         with:
-          command: check
+          tool: cargo-deny@0.20.2
+
+      - name: Check licenses, advisories, bans and sources
+        run: cargo deny check
 
   container:
     name: Container bundle

@@ -8,6 +8,7 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is unmaintained and finished; pulled in by the Dioxus desktop and Surreal dependency trees" },
     { id = "RUSTSEC-2025-0057", reason = "fxhash is unmaintained; pulled in by the Dioxus desktop dependency tree" },
     { id = "RUSTSEC-2024-0370", reason = "proc-macro-error is unmaintained; a build-time macro dependency of the Linux desktop GTK stack" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained and has no maintained release to move to; used by the g3 crates and surrealdb-types. Revisit when they move to jiff or time" },
 ]
 
 [licenses]
