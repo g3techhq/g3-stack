@@ -37,6 +37,9 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /app/recipe.json recipe.json
+# The patched crates Cargo.toml points at, made in the planner: the cook
+# builds them, and target/ is not in the build context.
+COPY --from=planner /app/target/vendor-patched target/vendor-patched
 # Cook exactly what `dx bundle` builds, or it recompiles every dependency: the
 # client for wasm32 with `web` under `wasm-release`, and the server with
 # `server` under `server-release`. dx always names a target, so the server cook
@@ -48,8 +51,6 @@ RUN cargo chef cook --profile server-release --target "$(rustc -vV | sed -n 's/^
       --no-default-features --features server \
       --recipe-path recipe.json --locked
 COPY . .
-# Replaces the cook's empty stand-ins for the patched crates with the real ones.
-RUN sh scripts/patch-crates.sh
 
 # No SERVER_URL here. The web client calls the origin that served it, so one
 # image works behind any hostname. Only mobile builds compile a URL in — see
