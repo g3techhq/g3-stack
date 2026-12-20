@@ -4,11 +4,10 @@
 ARG DIOXUS_REV
 FROM ghcr.io/gateway3b/dioxus-cli:${DIOXUS_REV} AS dioxus-cli
 
-# Multi-stage build for the fullstack web server. `cargo-chef` caches the
-# dependency build so an app-code change does not recompile the whole tree.
-FROM rust:1.95.0-trixie AS chef
-RUN cargo install cargo-chef
-# The web client is a wasm build; cooking its dependencies needs the target.
+# Multi-stage build for the fullstack web server. The builder keeps target/ in a
+# BuildKit cache mount, so a change recompiles only what it touches.
+FROM rust:1.95.0-trixie AS toolchain
+# The web client is a wasm build.
 RUN rustup target add wasm32-unknown-unknown
 
 # `ring` (via rustls) needs a C toolchain to build.
@@ -27,29 +26,12 @@ RUN printf '[target.wasm32-unknown-unknown]\nrustflags = ["--cfg", "getrandom_ba
       > /usr/local/cargo/config.toml
 
 WORKDIR /app
+# The toolchain rust-toolchain.toml pins, with its wasm target, installed
+# here once instead of by the first cargo command of every build.
+COPY rust-toolchain.toml ./
+RUN rustup toolchain install
 
-FROM chef AS planner
-COPY . .
-# The patched crates Cargo.toml points at (scripts/patch-crates.sh); target/
-# is not in the build context, so each stage that reads them makes them.
-RUN sh scripts/patch-crates.sh
-RUN cargo chef prepare --recipe-path recipe.json
-
-FROM chef AS builder
-COPY --from=planner /app/recipe.json recipe.json
-# The patched crates Cargo.toml points at, made in the planner: the cook
-# builds them, and target/ is not in the build context.
-COPY --from=planner /app/target/vendor-patched target/vendor-patched
-# Cook exactly what `dx bundle` builds, or it recompiles every dependency: the
-# client for wasm32 with `web` under `wasm-release`, and the server with
-# `server` under `server-release`. dx always names a target, so the server cook
-# names the host triple too; without it the artifacts land in another directory.
-RUN cargo chef cook --profile wasm-release --target wasm32-unknown-unknown \
-      --no-default-features --features web \
-      --recipe-path recipe.json --locked
-RUN cargo chef cook --profile server-release --target "$(rustc -vV | sed -n 's/^host: //p')" \
-      --no-default-features --features server \
-      --recipe-path recipe.json --locked
+FROM toolchain AS builder
 COPY . .
 
 # No SERVER_URL here. The web client calls the origin that served it, so one
@@ -65,14 +47,25 @@ COPY . .
 # `docker build --build-arg PRIVACY_POLICY_URL=https://.. --build-arg TERMS_URL=https://..`.
 ARG PRIVACY_POLICY_URL=
 ARG TERMS_URL=
-RUN dx bundle --platform web -r --locked --debug-symbols false
+# target/ and Cargo's download caches are BuildKit cache mounts kept on the
+# building machine, never in the image. A release that bumps one dependency
+# recompiles that crate and the app, not every crate: cargo-chef's cooked
+# layer was rebuilt whole on any lockfile change (15 of a 25-minute build).
+# The patched crates live under target/, so they are made inside the mount,
+# and the bundle is copied out of it for the runtime stage.
+RUN --mount=type=cache,id={{ project-name }}-target,target=/app/target,sharing=locked \
+    --mount=type=cache,id={{ project-name }}-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id={{ project-name }}-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    sh scripts/patch-crates.sh && \
+    dx bundle --platform web -r --locked --debug-symbols false && \
+    rm -rf /app/web-dist && cp -r target/dx/{{ project-name }}/release/web /app/web-dist
 
 FROM debian:trixie-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /app/target/dx/{{ project-name }}/release/web/ /usr/local/app
+COPY --from=builder /app/web-dist/ /usr/local/app
 
 ENV PORT=8080
 ENV IP=0.0.0.0
