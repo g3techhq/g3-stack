@@ -23,9 +23,9 @@ use g3_ui::{
 /// shell, which persists across the transition.
 ///
 /// `AdaptiveNav` is what widens: the same tree renders as a bottom tab bar on
-/// a phone and as a left rail from 48rem. That is a container query on the
-/// shell's own width, not the viewport's, so this stays in its phone layout
-/// when embedded in something wide.
+/// a phone or an upright tablet, and as a left rail from 64rem. That is a
+/// container query on the shell's own width, not the viewport's, so this
+/// stays in its phone layout when embedded in something wide.
 #[component]
 pub fn AppShell() -> Element {
     let route: Route = use_route();
