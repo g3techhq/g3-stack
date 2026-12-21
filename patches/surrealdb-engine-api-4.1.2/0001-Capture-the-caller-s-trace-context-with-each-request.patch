@@ -1,6 +1,6 @@
-From 792d962a7e99e00f6c3e0ff108499337de75a3e8 Mon Sep 17 00:00:00 2001
+From a7c4bebf4307fd9594110b7172b39eb40a7ecc5e Mon Sep 17 00:00:00 2001
 From: Matthew Weisfeld <22297103+Gateway3B@users.noreply.github.com>
-Date: Sat, 19 Dec 2026 15:33:26 -0500
+Date: Mon, 21 Dec 2026 00:56:53 -0500
 Subject: [PATCH] Capture the caller's trace context with each request
 
 RequestData gains trace_context: the caller's W3C traceparent, read from
@@ -17,10 +17,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  1 file changed, 25 insertions(+)
 
 diff --git a/src/lib.rs b/src/lib.rs
-index 26e2e54..cab59f8 100644
+index 955313b..9dfca90 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -56,6 +56,28 @@ pub struct RequestData {
+@@ -59,6 +59,28 @@ pub struct RequestData {
  	pub command: Command,
  	/// The session the command runs under.
  	pub session_id: Uuid,
@@ -48,8 +48,8 @@ index 26e2e54..cab59f8 100644
 +	TRACE_CONTEXT.get().and_then(|hook| hook())
  }
  
- /// A request paired with the channel its response must be sent on.
-@@ -685,6 +707,9 @@ impl RouteChannelEngine {
+ /// The channel a [`Route`]'s outcome is sent on.
+@@ -768,6 +790,9 @@ impl RouteChannelEngine {
  			request: RequestData {
  				command,
  				session_id: session,
@@ -59,3 +59,6 @@ index 26e2e54..cab59f8 100644
  			},
  			response,
  		};
+-- 
+2.46.0.windows.1
+

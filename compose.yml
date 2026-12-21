@@ -10,7 +10,7 @@ services:
     restart: "no"
 
   db:
-    image: surrealdb/surrealdb:v4.0.1
+    image: surrealdb/surrealdb:v4.1.2
     container_name: g3-app-db
     ports:
       # Bound to loopback: Docker's published ports bypass the host firewall,

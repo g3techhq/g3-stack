@@ -44,7 +44,7 @@ g3-native-plugins = { version = "0.7", features = [
 # `record-id` is `g3_auth::RecordId`: SurrealDB's own on the server, and on
 # web and mobile a copy with the same wire shape that keeps SurrealDB's `Value`
 # (regex, geometry) out of the client, about a megabyte of wasm.
-g3-auth = { version = "0.6", features = ["record-id"] }
+g3-auth = { version = "0.7", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"
@@ -56,7 +56,7 @@ g3-telemetry = { version = "0.1.1", default-features = false }
 # `surrealdb-types` carries the `SurrealValue` derive and the `Datetime` type
 # used in structs that cross the wire, so it is NOT server-only — the full
 # `surrealdb` client below is. Record ids come from g3-auth (above).
-surrealdb-types = "=4.0.1"
+surrealdb-types = "=4.1.2"
 cfg-if = "1.0.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -68,7 +68,7 @@ strum_macros = "0.28.0"
 url = "2.5"
 
 # --- Server only ----------------------------------------------------------
-surrealdb = { version = "=4.0.1", optional = true }
+surrealdb = { version = "=4.1.2", optional = true }
 surrealkit = { version = "=1.0.0-rc.1", default-features = false, features = ["embedded"], optional = true }
 tokio = { version = "1.42", features = ["full"], optional = true }
 tracing = { version = "0.1", optional = true }
@@ -244,8 +244,8 @@ features = ["js"]
 # (run it first in a fresh checkout). They send each request's trace context
 # so SurrealDB's spans join the app's traces; drop them once upstream does
 # (surrealdb/surrealdb#7746).
-surrealdb = { path = "target/vendor-patched/surrealdb-4.0.1" }
-surrealdb-engine-api = { path = "target/vendor-patched/surrealdb-engine-api-4.0.1" }
+surrealdb = { path = "target/vendor-patched/surrealdb-4.1.2" }
+surrealdb-engine-api = { path = "target/vendor-patched/surrealdb-engine-api-4.1.2" }
 # One line per crate of the Dioxus repository that something in this graph
 # asks crates.io for; the rest come from the fork's own workspace.
 dioxus = { git = "https://github.com/Gateway3B/dioxus", branch = "main" }

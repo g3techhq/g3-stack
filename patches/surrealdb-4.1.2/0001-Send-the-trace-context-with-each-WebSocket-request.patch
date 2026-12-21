@@ -1,0 +1,148 @@
+From 7337acf59dbaf186ae3e1f313c0d1c74113d6f39 Mon Sep 17 00:00:00 2001
+From: Matthew Weisfeld <22297103+Gateway3B@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 00:58:09 -0500
+Subject: [PATCH] Send the trace context with each WebSocket request
+
+The server already reads a trace_context field on each RPC message and
+makes its spans (rpc/<method>, rpc.execute, executor) children of the
+caller's, but the SDK never sent one. Each request now carries the
+traceparent captured in surrealdb-engine-api, and set_trace_context is
+re-exported for the application to install.
+
+Upstream: surrealdb/surrealdb#7746.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/engine/remote/http/mod.rs |  1 +
+ src/engine/remote/ws/mod.rs   | 54 +++++++++++++++++++++++++++--------
+ src/lib.rs                    |  3 ++
+ 3 files changed, 46 insertions(+), 12 deletions(-)
+
+diff --git a/src/engine/remote/http/mod.rs b/src/engine/remote/http/mod.rs
+index 38e9ceb..bd73d23 100644
+--- a/src/engine/remote/http/mod.rs
++++ b/src/engine/remote/http/mod.rs
+@@ -1447,6 +1447,7 @@ mod tests {
+ 			let request = RequestData {
+ 				command: query(txn, variables),
+ 				session_id,
++				trace_context: None,
+ 			};
+ 			router(request, &base_url, &client, &session_state).await.unwrap();
+ 		}
+diff --git a/src/engine/remote/ws/mod.rs b/src/engine/remote/ws/mod.rs
+index d712b0a..326f03b 100644
+--- a/src/engine/remote/ws/mod.rs
++++ b/src/engine/remote/ws/mod.rs
+@@ -236,22 +236,33 @@ fn serialize_request<M: WsMessage>(request: RouterRequest) -> M {
+ /// A query, the request sent most, is written straight from its text and variables
+ /// ([`surrealdb_rpc::wire::encode_query`]); any other request, and a query holding a value plain
+ /// `cbor` has no form for, is built as a [`RouterRequest`] and encoded.
+-fn encode_command(command: Command, id: i64, session_id: Uuid) -> Option<Vec<u8>> {
+-	if let Command::Query {
+-		txn,
+-		query,
+-		variables,
+-	} = &command
++///
++/// With a `trace_context` (the caller's W3C `traceparent`), the request is always built, so the
++/// message can carry it in its `trace_context` field, which the server reads to make its spans
++/// children of the caller's.
++fn encode_command(
++	command: Command,
++	id: i64,
++	session_id: Uuid,
++	trace_context: Option<String>,
++) -> Option<Vec<u8>> {
++	if trace_context.is_none()
++		&& let Command::Query {
++			txn,
++			query,
++			variables,
++		} = &command
+ 		&& let Some(payload) =
+ 			surrealdb_rpc::wire::encode_query(Some(id), Some(session_id), *txn, query, variables)
+ 	{
+ 		return Some(payload);
+ 	}
+ 	let request = command.into_router_request(Some(id), Some(session_id))?;
+-	Some(
+-		surrealdb_rpc::wire::encode(&request.into_value())
+-			.expect("router request should serialize"),
+-	)
++	let mut request_value = request.into_value();
++	if let (Some(trace_context), Value::Object(object)) = (trace_context, &mut request_value) {
++		object.insert("trace_context", trace_context);
++	}
++	Some(surrealdb_rpc::wire::encode(&request_value).expect("router request should serialize"))
+ }
+ 
+ /// Create a ping message for keep-alive.
+@@ -390,6 +401,7 @@ where
+ 	let RequestData {
+ 		command,
+ 		session_id,
++		trace_context,
+ 	} = request;
+ 
+ 	// Generate a new request ID
+@@ -485,7 +497,7 @@ where
+ 
+ 	// Keep a copy only of a command the replay log needs, and serialize the request
+ 	let replay = command.replayable().then(|| command.clone());
+-	let Some(payload) = encode_command(command, id, session_id) else {
++	let Some(payload) = encode_command(command, id, session_id, trace_context) else {
+ 		response
+ 			.send(Err(Error::internal(
+ 				"The protocol or storage engine does not support backups on this architecture"
+@@ -1835,6 +1847,7 @@ mod tests {
+ 			request: RequestData {
+ 				command: Command::Health,
+ 				session_id,
++				trace_context: None,
+ 			},
+ 			response,
+ 		};
+@@ -2270,7 +2283,24 @@ mod tests {
+ 			};
+ 			let request = query().into_router_request(Some(7), Some(session)).unwrap();
+ 			let expected = surrealdb_rpc::wire::encode(&request.into_value()).unwrap();
+-			assert_eq!(encode_command(query(), 7, session).unwrap(), expected);
++			assert_eq!(encode_command(query(), 7, session, None).unwrap(), expected);
+ 		}
+ 	}
++
++	#[test]
++	fn a_trace_context_rides_in_the_message() {
++		let session = Uuid::new_v4();
++		let traceparent = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01";
++		let query = || Command::Query {
++			txn: None,
++			query: "RETURN 1".into(),
++			variables: Default::default(),
++		};
++		let traced = encode_command(query(), 7, session, Some(traceparent.into())).unwrap();
++		let contains = |haystack: &[u8], needle: &[u8]| haystack.windows(needle.len()).any(|w| w == needle);
++		assert!(contains(&traced, b"trace_context"));
++		assert!(contains(&traced, traceparent.as_bytes()));
++		let plain = encode_command(query(), 7, session, None).unwrap();
++		assert!(!contains(&plain, b"trace_context"));
++	}
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index d41cdfc..bffbb28 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -58,6 +58,9 @@ pub use method::Stream;
+ pub use method::query::IndexedResults;
+ #[doc(inline)]
+ pub use surrealdb_types as types;
++/// Installs the hook that supplies each request's W3C `traceparent`, so a
++/// SurrealDB server with telemetry on continues the caller's trace.
++pub use surrealdb_engine_api::set_trace_context;
+ 
+ #[doc(inline)]
+ pub use crate::notification::Notification;
+-- 
+2.46.0.windows.1
+
