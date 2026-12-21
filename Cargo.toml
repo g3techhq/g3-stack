@@ -44,7 +44,7 @@ g3-native-plugins = { version = "0.7", features = [
 # `record-id` is `g3_auth::RecordId`: SurrealDB's own on the server, and on
 # web and mobile a copy with the same wire shape that keeps SurrealDB's `Value`
 # (regex, geometry) out of the client, about a megabyte of wasm.
-g3-auth = { version = "0.5", features = ["record-id"] }
+g3-auth = { version = "0.6", features = ["record-id"] }
 # The screen cache on the device, server caches, and CDN headers for shared
 # reads. Enable its platform feature in each app feature below.
 g3-cache = "0.3"

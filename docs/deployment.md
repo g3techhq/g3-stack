@@ -19,6 +19,7 @@ read only the real environment, so a container needs them supplied.
 | `SURREALDB_USER` / `SURREALDB_PASSWORD` | Runtime credentials. Use a dedicated database user on a shared server. |
 | `SURREALDB_AUTH_LEVEL` | `database` for a database-scoped runtime identity; `root` (the compatibility default) for existing local setups. Invalid values fail rather than silently broadening access. |
 | `SURREALDB_NAMESPACE` / `SURREALDB_NAME` | Separate databases per environment — never point staging at production. |
+| `SURREALDB_POOL_MIN` / `SURREALDB_POOL_MAX` | Database connections this app keeps open and may grow to under load (both default to 1). Every app on a database server has its own pool: keep the total across apps near 1 to 1.5 per database core. Optional: `SURREALDB_POOL_GROW_AT` (requests in flight on every connection before another opens, default 2) and `SURREALDB_POOL_IDLE_SECS` (default 300). |
 | `PORT` / `IP` | What the server listens on. The image sets `8080` and `0.0.0.0`. |
 
 The web image needs no URL of its own: the client calls the origin that served
