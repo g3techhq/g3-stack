@@ -14,8 +14,9 @@ the [Dioxus fork](https://github.com/Gateway3B/dioxus). It replaces the
 dx serve --android --hosted
 dx serve --ios --hosted
 dx serve --windows --hosted
-# An installable build, with the page bundled:
-dx build --android --hosted --release
+# An installable build, with the page bundled. Name the phone's processor, or dx
+# builds for this machine's:
+dx build --android --hosted --release --target aarch64-linux-android
 dx bundle --windows --hosted --release
 ```
 

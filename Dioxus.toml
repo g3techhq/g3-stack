@@ -1,5 +1,6 @@
 [application]
-name = "g3-app"
+# The name under the icon on a phone. The crate keeps its own, in Cargo.toml.
+name = "G3 App"
 asset_dir = "assets"
 default_platform = "web"
 out_dir = "dist"

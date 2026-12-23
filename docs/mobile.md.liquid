@@ -52,7 +52,7 @@ origin, so its server has to be compiled in. `src/server_url.rs` handles it:
 `SERVER_URL` is read at compile time:
 
 ```bash
-SERVER_URL=https://app.example.com dx bundle --platform android --release
+SERVER_URL=https://app.example.com dx bundle --android --release --hosted --target aarch64-linux-android
 ```
 
 Validation rejects anything but a bare origin — no path, query, or credentials —
@@ -157,9 +157,21 @@ can open the app on that note. Three pieces:
 ## Releasing
 
 ```bash
-SERVER_URL=https://app.example.com dx bundle --platform android --release
-SERVER_URL=https://app.example.com dx bundle --platform ios --release
+SERVER_URL=https://app.example.com \
+  dx bundle --android --release --hosted --no-default-features --fullstack false \
+  --target aarch64-linux-android --package-types aab
+SERVER_URL=https://app.example.com \
+  dx bundle --ios --release --hosted --no-default-features --fullstack false \
+  --package-types ipa
 ```
+
+Released apps are hosted ([hosted.md](hosted.md)): `--hosted` builds the web app
+first and packs it into the native one. Two things look optional and are not:
+
+- **`--target aarch64-linux-android`.** Without it, dx builds for the machine it
+  runs on. On a PC or a CI runner that is x86_64, which no phone runs.
+- **An empty `target/dx`.** dx packs the page of every earlier build it finds
+  there. Delete the folder before a build by hand.
 
 The **Build Mobile Artifacts** workflow (`.github/workflows/build-mobile.yml`)
 does the same on CI, with what a store upload needs on top. The store-release
@@ -171,9 +183,14 @@ frameworks) are in the g3 fork's `dx`, not in 0.7.9.
   `versionCode`) and `DX_BUNDLE_VERSION` (iOS's `CFBundleVersion`); locally,
   set them yourself or use `--version-code` / `--bundle-version`.
 - **Android signing.** `dx` signs with a keystore named under
-  `[android.signing]` in `Dioxus.toml` (`jks_file`, `jks_password`,
+  `[bundle.android]` in `Dioxus.toml` (`jks_file`, `jks_password`,
   `key_alias`, `key_password`), as plain values, so never commit that table.
-  The workflow adds it on the runner when the `ANDROID_UPLOAD_KEYSTORE_BASE64`,
+  Don't move it to `[android.signing]`, which dx's own docs name: dx accepts
+  that table and ignores it, signs the APK with Android's debug key and leaves
+  the AAB unsigned. dx looks for `jks_file` from the folder that holds
+  `target/`. The password and the alias may not hold any of
+  `" $ \ & < > = '` or a backtick, which dx would garble.
+  The workflow adds the table on the runner when the `ANDROID_UPLOAD_KEYSTORE_BASE64`,
   `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS` and
   `ANDROID_UPLOAD_KEY_PASSWORD` secrets exist. Use Play App Signing with an
   upload key. The Gradle project `dx` generates holds the passwords too, so
@@ -182,7 +199,11 @@ frameworks) are in the g3 fork's `dx`, not in 0.7.9.
   `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` and `IOS_APPSTORE_PROFILE_BASE64`
   secrets, the workflow installs an Apple Distribution certificate and an App
   Store provisioning profile on the runner and bundles with `--appstore`.
-  Without them both platforms build unsigned, as before.
+  Without them the IPA is unsigned.
+- **Checks.** The Android job stops unless both bundles hold the page once, are
+  for arm64 only and, when there is a key, are signed with it. Without a key,
+  the artifact is named `UNSIGNED`. The hosted iOS build has not been tried yet:
+  open the first IPA on a phone before it goes to Apple.
 
 Before the first store submission:
 

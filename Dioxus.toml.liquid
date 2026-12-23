@@ -1,5 +1,6 @@
 [application]
-name = "{{ project-name }}"
+# The name under the icon on a phone. The crate keeps its own, in Cargo.toml.
+name = "{{ project-name | title_case }}"
 asset_dir = "assets"
 default_platform = "web"
 out_dir = "dist"

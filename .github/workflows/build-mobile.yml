@@ -49,7 +49,9 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          # The one rust-toolchain.toml names: cargo and dx use no other here.
+          toolchain: 1.95.0
+          targets: aarch64-linux-android,wasm32-unknown-unknown
 
       - name: Install Java 21
         uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
@@ -84,22 +86,16 @@ jobs:
             exit 1
           }
 
-      # Signing is optional: without these secrets the bundles stay unsigned,
-      # as before. With them, the upload key signs the AAB for Play App
-      # Signing. dx reads the key from `[android.signing]` in Dioxus.toml, as
-      # plain values, so the table is added here on the runner and never
-      # committed, and the keystore is written outside the checkout.
-      - name: Check for an Android upload key
+      # The Play upload key. dx reads it only from `[bundle.android]` in
+      # Dioxus.toml: it accepts `[android.signing]`, which its docs name, and
+      # never uses it, and then signs the APK with Android's debug key and the
+      # AAB not at all. It looks for the keystore from the folder that holds
+      # `target/`, so the path is relative, and copies the passwords into a
+      # Gradle script, where the characters refused here would change. The
+      # table is added on the runner and never committed. Without the secrets
+      # the job still compiles, and names its artifact unsigned.
+      - name: Configure Android upload signing
         id: signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Configure Android signing
-        if: steps.signing.outputs.enabled == 'true'
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -108,33 +104,81 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::warning::No Android upload key is configured: these bundles are for looking at, not for a store."
+            exit 0
+          fi
+          unsafe='["$\&<>=`'"'"']'
+          for name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo "The $name secret is missing" >&2; exit 1; }
+            [[ ! "${!name}" =~ $unsafe ]] || { echo "$name may not hold any of \" \$ \\ & < > = \` ': dx would garble it" >&2; exit 1; }
+          done
           keystore="$RUNNER_TEMP/upload-keystore.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          # Quoted by jq: JSON's string escapes are also TOML's, so a password
-          # may hold quotes or backslashes.
-          toml() { jq -n --arg value "$1" '$value'; }
           {
-            echo
-            echo "[android.signing]"
-            echo "jks_file = $(toml "$keystore")"
-            echo "jks_password = $(toml "$KEYSTORE_PASSWORD")"
-            echo "key_alias = $(toml "$KEY_ALIAS")"
-            echo "key_password = $(toml "$KEY_PASSWORD")"
+            printf '\n[bundle.android]\n'
+            printf 'jks_file = "%s"\n' "$(realpath --relative-to=. "$keystore")"
+            printf 'jks_password = "%s"\n' "$KEYSTORE_PASSWORD"
+            printf 'key_alias = "%s"\n' "$KEY_ALIAS"
+            printf 'key_password = "%s"\n' "$KEY_PASSWORD"
           } >> Dioxus.toml
+          # Public: what the bundles must be signed with, for the check below.
+          certificate="$(keytool -exportcert -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d ' ' -f 1)"
+          echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
 
-      # Every store upload needs a higher build number than the last; the run
-      # number only ever grows.
+      # dx keeps the page of every earlier build in its output folder and would
+      # pack them all. The cache above may bring some along.
+      - name: Start without an earlier page
+        run: rm -rf target/dx
+
+      # Hosted: the web build in the phone's WebView, beside a native host. It
+      # is built first, with the same settings, and packed into the app.
+      # `--target` because dx otherwise builds for this machine's own x86_64,
+      # which no phone runs. The build number must rise with every store
+      # upload; the run number does. Only `artifacts/` is uploaded: the Gradle
+      # project under `target/` holds the signing passwords.
       - name: Build Android release bundles
         env:
           DX_ANDROID_VERSION_CODE: ${{ github.run_number }}
           DX_BUNDLE_VERSION: ${{ github.run_number }}
         run: >
-          dx bundle --android --release --locked --no-default-features
-          --fullstack false --package-types apk --package-types aab
-          --out-dir artifacts/android
+          dx bundle --android --release --hosted --locked --no-default-features
+          --fullstack false --target aarch64-linux-android
+          --package-types apk --package-types aab --out-dir artifacts/android
+
+      # What would otherwise be noticed only by a store, or by nobody: no page,
+      # old copies of it, another processor, another key.
+      - name: Check the Android bundles
+        shell: bash
+        env:
+          CERTIFICATE: ${{ steps.signing.outputs.certificate }}
+        run: |
+          set -euo pipefail
+          fail() { echo "$1" >&2; exit 1; }
+          check() {
+            local names pages abis
+            names="$(unzip -Z1 "$1")"
+            grep -qx "$2assets/www/index.html" <<<"$names" || fail "$1 holds no page: not a hosted build"
+            pages="$(grep -cE "^$2assets/www/.*\.wasm$" <<<"$names" || true)"
+            [[ "$pages" == 1 ]] || fail "$1 holds $pages wasm files, not the page's one"
+            abis="$(grep -oE "^$2lib/[^/]+/" <<<"$names" | sort -u)"
+            [[ "$abis" == "$2lib/arm64-v8a/" ]] || fail "$1 is for: ${abis:-no processor at all}"
+          }
+          apk="$(find artifacts/android -name '*.apk')"
+          aab="$(find artifacts/android -name '*.aab')"
+          [[ -f "$apk" && -f "$aab" ]] || fail "Expected one APK and one AAB, found: $apk $aab"
+          check "$apk" ""
+          check "$aab" base/
+          [[ -n "$CERTIFICATE" ]] || exit 0
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner.jar | sort -V | tail -n 1)"
+          signer="$(java -jar "$tools" verify --print-certs "$apk" | sed -nE 's/^Signer .*certificate SHA-256 digest: //p' | tr -d '\r')"
+          [[ "$signer" == "$CERTIFICATE" ]] || fail "The APK is signed by ${signer:-nobody}, not by the upload key"
+          signer="$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256: //p' | tr -d ':\r' | tr 'A-F' 'a-f')"
+          [[ "$signer" == "$CERTIFICATE" ]] || fail "The AAB is signed by ${signer:-nobody}, not by the upload key"
+          echo "Both hold the page, are for arm64 only and are signed by the upload key (${CERTIFICATE:0:16}…)."
 
       - name: Remove the Android upload key
-        if: always() && steps.signing.outputs.enabled == 'true'
+        if: always()
         run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
 
       # Only the bundles. The Gradle project dx generates under target/ holds
@@ -142,7 +186,7 @@ jobs:
       - name: Upload Android artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ${{ github.event.repository.name }}-android-${{ github.sha }}
+          name: ${{ github.event.repository.name }}-android-${{ !steps.signing.outputs.certificate && 'UNSIGNED-' || '' }}${{ github.sha }}
           path: artifacts/android/
           if-no-files-found: error
           retention-days: 14
@@ -177,7 +221,9 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
         with:
-          targets: aarch64-apple-ios
+          # The one rust-toolchain.toml names: cargo and dx use no other here.
+          toolchain: 1.95.0
+          targets: aarch64-apple-ios,wasm32-unknown-unknown
 
       - name: Install web asset dependencies
         run: npm ci
@@ -247,7 +293,15 @@ jobs:
           mkdir -p "$profiles"
           printf '%s' "$PROFILE_BASE64" | base64 --decode > "$profiles/appstore.mobileprovision"
 
+      # dx keeps the page of every earlier build in its output folder and would
+      # pack them all. The cache above may bring some along.
+      - name: Start without an earlier page
+        run: rm -rf target/dx
+
       # CFBundleVersion must grow with every upload, like Android's versionCode.
+      # Hosted, like Android's. Changed on 2026-12-23 by reading dx's source, on
+      # a PC that cannot build for iOS: NOT TRIED YET. Remove this line after
+      # the first run whose IPA opens on a phone.
       - name: Build iOS release bundle
         shell: bash
         env:
@@ -260,9 +314,24 @@ jobs:
           else
             signing=(--codesign false)
           fi
-          dx bundle --ios --release --locked --no-default-features \
+          dx bundle --ios --release --hosted --locked --no-default-features \
             --fullstack false --package-types ipa "${signing[@]}" \
             --out-dir artifacts/ios
+
+      # A hosted app without its page opens on an empty screen.
+      - name: Check the iOS bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          ipa="$(find artifacts/ios -name '*.ipa')"
+          [[ -f "$ipa" ]] || { echo "Expected one IPA, found: $ipa" >&2; exit 1; }
+          names="$(unzip -Z1 "$ipa")"
+          grep -qE '^Payload/[^/]+\.app/assets/www/index\.html$' <<<"$names" || {
+            echo "$ipa holds no page: not a hosted build" >&2
+            exit 1
+          }
+          pages="$(grep -cE '^Payload/[^/]+\.app/assets/www/.*\.wasm$' <<<"$names" || true)"
+          [[ "$pages" == 1 ]] || { echo "$ipa holds $pages wasm files, not the page's one" >&2; exit 1; }
 
       - name: Remove the App Store signing identity
         if: always() && steps.signing.outputs.enabled == 'true'

@@ -188,10 +188,7 @@ deploy where the two cross produces errors on live traffic.
 
 ## Mobile
 
-```bash
-SERVER_URL=https://app.example.com dx bundle --platform android --release
-SERVER_URL=https://app.example.com dx bundle --platform ios --release
-```
+The commands are in [mobile.md](mobile.md#releasing).
 
 A release mobile build refuses to start without an HTTPS `SERVER_URL`. Signing,
 deep links, and store requirements are in [mobile.md](mobile.md).

@@ -37,9 +37,9 @@ cfg_if::cfg_if! { if #[cfg(feature = "server")] {
 use std::sync::Arc;
 
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum_session::{SessionConfig, SessionLayer, SessionStore};
+use axum_session::{SessionConfig, SessionStore};
 use axum_session_auth::AuthConfig;
-use g3_auth::{AuthGuard, AuthSessionLayer, DbPool, DbPoolConfig, SurrealSessionPool, lease_db, require_session};
+use g3_auth::{AuthGuard, AuthSessionLayer, DbPool, DbPoolConfig, SessionLayer, SurrealSessionPool, lease_db, require_session};
 use surrealdb::engine::remote::ws::Client;
 
 use crate::app::Route;

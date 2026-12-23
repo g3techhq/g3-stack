@@ -3,23 +3,20 @@ use crate::db::User;
 use crate::telemetry::Traced;
 use dioxus::prelude::*;
 
-/// A handle nobody has to choose.
-///
-/// Nanosecond-derived rather than random so this needs no RNG dependency;
-/// a collision is caught by the unique index on `user.handle` and surfaces as
-/// a failed create rather than as two accounts sharing a name.
+/// A handle nobody has to choose, and the name shown for it. The handle is
+/// unique for good; the clock it used to come from repeats, and an account that
+/// drew a taken one could not be created.
 ///
 /// Server-only, like everything else the body of `sign_in_guest` touches: the
 /// `#[post]` macro replaces that body with an HTTP call on client builds, so
 /// anything it uses would otherwise be dead code there.
 #[cfg(feature = "server")]
-fn guest_handle() -> String {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_nanos())
-        .unwrap_or_default();
-
-    format!("guest{}", nanos % 100_000_000)
+fn guest_name() -> (String, String) {
+    let id = surrealdb_types::Uuid::new_v4().to_string().replace('-', "");
+    let shown = id.bytes().fold(0_u64, |number, digit| {
+        (number * 31 + u64::from(digit)) % 100_000_000
+    });
+    (format!("guest{id}"), format!("Guest {shown:08}"))
 }
 
 /// Creates a throwaway account and signs into it.
@@ -36,11 +33,11 @@ pub async fn sign_in_guest() -> Result<User> {
     use crate::db::CreateUser;
     use surrealdb_types::ToSql;
 
-    let handle = guest_handle();
+    let (handle, display_name) = guest_name();
     let user: User = db
         .create("user")
         .content(CreateUser {
-            display_name: format!("Guest {}", &handle[5..]),
+            display_name,
             handle,
             ..CreateUser::default()
         })
@@ -59,11 +56,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_generated_handle_is_long_enough_to_slice_for_a_display_name() {
-        // `sign_in_guest` builds the display name with `&handle[5..]`, which
-        // panics on a shorter string.
-        let handle = guest_handle();
-        assert!(handle.starts_with("guest"));
-        assert!(handle.len() > 5);
+    fn many_guests_get_handles_of_their_own() {
+        let handles: std::collections::HashSet<_> = (0..20_000).map(|_| guest_name().0).collect();
+        assert_eq!(handles.len(), 20_000);
+        let (handle, shown) = guest_name();
+        assert_eq!(handle.len(), "guest".len() + 32, "{handle}");
+        assert_eq!(shown.len(), "Guest 12345678".len(), "{shown}");
     }
 }

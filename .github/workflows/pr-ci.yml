@@ -196,6 +196,7 @@ jobs:
         working-directory: ${{ runner.temp }}/trail-notes
         run: |
           grep -q 'name = "trail-notes"' Cargo.toml
+          grep -q 'name = "Trail Notes"' Dioxus.toml
           grep -q 'identifier = "dev.example.trailnotes"' Dioxus.toml
           # `if`, not `!`: bash's errexit ignores a negated command, so
           # `! grep ..` could never fail the step. rename.mjs and this workflow

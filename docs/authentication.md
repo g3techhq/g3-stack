@@ -29,6 +29,9 @@ request
 `src/auth/session.rs` names these for the app: `AppUser` describes the
 account table, and `StateExtractor` is `g3_auth::SessionContext` for it.
 
+`SessionLayer` comes from `g3_auth`, not `axum_session`. With the latter, another
+request of the same browser can undo a sign-in or a sign-out.
+
 The auth configuration uses `set_cache(false)`: the account is reloaded for every
 authenticated request, so deletion or an `AuthUser::FILTER` change revokes other
 devices on their next request. The upstream sliding account cache otherwise keeps
