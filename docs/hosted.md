@@ -125,7 +125,10 @@ origin. The host's encrypted key-value store
   runs hosted. Carry it over with a one-time `#[host]` read of the old keys
   where losing it matters.
 - **Not bridged yet:** in-app purchases (call the plugin from `#[host]`
-  functions), geolocation (the WebView's own API works for a page).
+  functions).
+- **Location:** use the `Geolocation` plugin. In a page hosted on iOS or macOS
+  it asks the app; `navigator.geolocation` there asks a second time, in the name
+  of "127.0.0.1". Elsewhere the WebView's own API works for a page.
 - **WebSockets** (fullstack websocket server functions) pass through the host
   to the backend with the session cookie.
 - **Desktop-first apps:** dx builds the page with `--no-default-features`, so

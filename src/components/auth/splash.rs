@@ -1,4 +1,4 @@
-use crate::{app::Route, auth::is_signed_in};
+use crate::{app::Route, state::AppState};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::ServerOff;
 use g3_route_transitions::animated_navigate;
@@ -19,9 +19,11 @@ use g3_ui::{Button, Color, Content, EmptyState, Spinner};
 /// back out of the app.
 #[component]
 pub fn Splash() -> Element {
+    let app_state = use_context::<AppState>();
+
     // `use_resource`, not `use_cached`: a remembered "yes" from last week is
     // exactly the answer this screen must not trust.
-    let mut signed_in = use_resource(|| async { is_signed_in().await });
+    let mut signed_in = use_resource(move || app_state.check_session());
 
     // Navigating is a side effect, so it lives in an effect, not the body.
     use_effect(move || {

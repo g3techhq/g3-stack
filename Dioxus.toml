@@ -47,6 +47,8 @@ long_description = "A starter application built with Dioxus, SurrealDB, g3-ui, g
 # paths = ["/notes/*"]
 
 [ios]
+# The color a start shows until the page is there: `bg` of the theme in src/app.rs.
+launch_background = { light = "#EAF0F8", dark = "#0D1728" }
 # Opaque, with no alpha channel: App Store Connect rejects one that has it.
 # `npm run icon -- assets/icon/icon.svg` renders it from the master.
 icon = ["assets/icon/icon-1024.png"]

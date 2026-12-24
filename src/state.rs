@@ -8,6 +8,7 @@
 //! theme is. Toasts and alerts need nothing here: `use_toast` and
 //! `use_alert` open them in the host `AppWrapper` provides.
 
+use crate::auth::is_signed_in;
 use crate::data_change::DataChange;
 use crate::db::{AppearanceMode, ColorScheme, User, get_current_user, update_appearance};
 use dioxus::prelude::*;
@@ -68,6 +69,22 @@ impl AppState {
         self.mode.set(mode);
         self.color_scheme.set(user.color_scheme);
         self.user.set(Some(user));
+    }
+
+    /// Whether somebody is signed in, for the splash, which asks the server.
+    ///
+    /// `AppStateProvider` asked who it is, once, as the app started. Without a
+    /// connection it got no answer, so this asks again: the app would open
+    /// without its user, in the default look, once the server is back.
+    pub async fn check_session(mut self) -> Result<bool> {
+        let signed_in = is_signed_in().await?;
+        if signed_in
+            && self.user.peek().is_none()
+            && let Some(user) = get_current_user().await?
+        {
+            self.apply_user(user);
+        }
+        Ok(signed_in)
     }
 
     /// Applies an appearance change immediately and saves it in the
