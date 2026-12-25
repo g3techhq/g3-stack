@@ -13,10 +13,10 @@ your own domain.
 | Piece | Version | Reference |
 | --- | --- | --- |
 | Dioxus (fullstack, router) | 0.8.0-alpha.3, pinned `=`, from the [g3 fork](https://github.com/Gateway3B/dioxus) of `main` | [docs/dioxus/](docs/dioxus/README.md), [dioxuslabs.com/learn/0.7](https://dioxuslabs.com/learn/0.7/) |
-| g3-ui (components, theme) | 0.9 | [docs/g3-ui.md](docs/g3-ui.md) |
+| g3-ui (components, theme) | 0.10 | [docs/g3-ui.md](docs/g3-ui.md) |
 | g3-route-transitions (navigation) | 0.7 | [docs/navigation.md](docs/navigation.md) |
 | g3-native-plugins (device APIs) | 0.7 | [docs/native-plugins.md](docs/native-plugins.md) |
-| g3-auth (session guard, `#[public]`, `RecordId`) | 0.7 | [docs/authentication.md](docs/authentication.md) |
+| g3-auth (session guard, `#[public]`, `RecordId`) | 0.9 | [docs/authentication.md](docs/authentication.md) |
 | g3-cache (client, server and CDN caches) | 0.3 | [docs/architecture.md](docs/architecture.md#data-and-the-caches) |
 | SurrealDB + SurrealKit | 4.1.2 / 1.0.0-rc.1 | [database/README.md](database/README.md) |
 | Tailwind (layout utilities only) | v4, run by `dx` | [docs/styling.md](docs/styling.md) |
